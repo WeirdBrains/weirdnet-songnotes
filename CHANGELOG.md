@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
 ### Added
 
 - `service`: the `/songnotes/collab` protocol every SongNotes app speaks to a project's host. It covers `Join`, `Status`, `Sync` (a `ProjectView` with people, the apps each person is in, and the signed audit entries the caller may see) and `Here` (which app the person is in). `client` has async calls for each. `RE_AUTH_MS` (5 s) is how often a live app re-reads its standing; presence is refreshed every 20 s and lasts 60 s. `audit_line` renders an audit entry as text.
