@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- `local::Req::View` and `Resp::View(LocalView)`: a stage app asks the collab app for the fresh view of a project and the host's certificate (the collab app asks the host and reports the app's presence there), and `local::view_from`. The user's key stays in the collab app.
+
+### Changed
+
+- `ControlService` handlers are async (`Fn(String, Req) -> impl Future<Output = Resp>`).
+
 ## [0.7.0] - 2026-12-03
 
 ### Added

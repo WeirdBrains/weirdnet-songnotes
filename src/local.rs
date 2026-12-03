@@ -1,15 +1,17 @@
 //! SongNotes apps on one machine (C5): a registry the apps find each other through, and the
-//! local control channel `/songnotes/local` a stage app uses to open the collab app at a panel
-//! and to push its status.
+//! local control channel `/songnotes/local` a stage app uses to get the fresh view and certificate from
+//! the collab app, to open it at a panel and to push its status.
 //!
 //! The registry is a folder of one JSON file per running app instance, under the user's
 //! runtime folder (`$SONGNOTES_REGISTRY`, else `$DRUMMACHINE_REGISTRY`, else
 //! `$XDG_RUNTIME_DIR/songnotes/instances`), made owner-only. Only the user's own processes can
-//! write there, so the control channel trusts exactly the peers listed in it; that is how the
-//! shared identity authenticates it. The drum machine's instance entries (P6e) live in the same
+//! write there, so the control channel trusts exactly the peers listed in it. The user's
+//! identity key stays in the collab app: a stage app runs under its own instance key, and the
+//! collab app speaks to hosts for it. The drum machine's instance entries (P6e) live in the same
 //! folder and read as entries here (fields this module does not know are ignored).
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::future::Future;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -150,6 +152,17 @@ pub enum Req {
         /// The link's text.
         link: String,
     },
+    /// "I am here": the fresh view of `project` for this machine's user, with the host's
+    /// certificate. The collab app asks the host (or answers itself if it hosts) and reports the
+    /// app's presence to the host. A stage app calls this every `RE_AUTH_MS`.
+    View {
+        /// The project.
+        project: String,
+        /// The asking app (its presence is reported as this name).
+        app: String,
+        /// Active or idle.
+        activity: crate::Activity,
+    },
     /// "This is what I show": a stage app's one-line status for a project.
     Status {
         /// The app.
@@ -168,6 +181,20 @@ pub enum Resp {
     Done,
     /// Not done, and why.
     Refused(String),
+    /// The answer to [`Req::View`].
+    View(Box<LocalView>),
+}
+
+/// The answer to [`Req::View`]: who this machine's user is, the host's fresh view and a
+/// certificate for offline use.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LocalView {
+    /// This machine's user.
+    pub me: crate::UserId,
+    /// The host's view, just fetched.
+    pub view: crate::ProjectView,
+    /// The host's certificate for `me`.
+    pub cert: Option<crate::stage::Cert>,
 }
 
 /// Serves the control channel: requests from peers in `registry` go to `handle`.
@@ -176,20 +203,29 @@ pub struct ControlService<F> {
     handle: F,
 }
 
-impl<F: Fn(&str, Req) -> Resp + Send + Sync + 'static> ControlService<F> {
+impl<F, Fut> ControlService<F>
+where
+    F: Fn(String, Req) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = Resp> + Send,
+{
     /// The service; `handle` gets the caller's peer id and the request.
     pub fn new(registry: Registry, handle: F) -> Arc<Self> {
         Arc::new(ControlService { registry, handle })
     }
 }
 
-impl<F: Fn(&str, Req) -> Resp + Send + Sync + 'static> Service for ControlService<F> {
+impl<F, Fut> Service for ControlService<F>
+where
+    F: Fn(String, Req) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = Resp> + Send,
+{
     type Request = Req;
     type Response = Resp;
 
     fn access(&self, r: &Req) -> Access {
         Access::new(match r {
             Req::Open { .. } => "local.open",
+            Req::View { .. } => "local.view",
             Req::Status { .. } => "local.status",
         })
     }
@@ -199,7 +235,7 @@ impl<F: Fn(&str, Req) -> Resp + Send + Sync + 'static> Service for ControlServic
         if !self.registry.trusts(&peer) {
             return Err(ServiceError::Refused { reason: "not-local".into() });
         }
-        Ok((self.handle)(&peer, r))
+        Ok((self.handle)(peer, r).await)
     }
 }
 
@@ -212,6 +248,22 @@ pub fn authorizer() -> impl Authorize {
 pub async fn open_in(client: &weirdnet_service::Client, entry: &Entry, link: &str) -> Result<Resp, ServiceError> {
     let s = client.session::<Req, Resp>(&entry.peer, &protocol()).await?;
     s.call(&Req::Open { link: link.into() }).await
+}
+
+/// Asks the collab app at `entry` for the fresh view of `project` (and reports `app` there).
+pub async fn view_from(
+    client: &weirdnet_service::Client,
+    entry: &Entry,
+    project: &str,
+    app: &str,
+    activity: crate::Activity,
+) -> Result<LocalView, ServiceError> {
+    let s = client.session::<Req, Resp>(&entry.peer, &protocol()).await?;
+    match s.call(&Req::View { project: project.into(), app: app.into(), activity }).await? {
+        Resp::View(v) => Ok(*v),
+        Resp::Refused(why) => Err(ServiceError::Refused { reason: why }),
+        Resp::Done => Err(ServiceError::Refused { reason: "unexpected".into() }),
+    }
 }
 
 /// Pushes a status line to the collab app at `entry`.
