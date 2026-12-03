@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
 ### Changed
 
 - `JoinLink` can name the host (`host`, `with_host`) and carry dial hints (`addrs`, `with_addrs`); the token gains up to two more dot-separated parts, and two-part tokens from 0.1 still parse. The struct is now `#[non_exhaustive]`: build it with `JoinLink::new`. Breaking, hence 0.2.
