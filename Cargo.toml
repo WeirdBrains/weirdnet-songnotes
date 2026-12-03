@@ -9,7 +9,7 @@ license = "BSD-3-Clause"
 repository = "https://github.com/WeirdBrains/weirdnet-songnotes"
 documentation = "https://docs.rs/weirdnet-songnotes"
 readme = "README.md"
-keywords = ["songnotes", "collaboration", "music", "p2p", "weirdnet", "weirdnet"]
+keywords = ["songnotes", "collaboration", "music", "p2p", "weirdnet"]
 categories = ["network-programming,multimedia::audio"]
 include = ["src/**", "examples/**", "README.md", "CHANGELOG.md", "LICENSE"]
 
