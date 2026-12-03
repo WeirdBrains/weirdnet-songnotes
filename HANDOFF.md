@@ -2,6 +2,14 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-03 - Released 0.8.0: stage views through the collab app
+
+**What changed:** `local::Req::View` / `Resp::View(LocalView)` and `local::view_from`. A stage app asks the collab app on its machine for the fresh view of a project and the host's certificate. The collab app asks the host, or answers itself if it is the host, and reports the stage app's presence there. `ControlService` handlers are now async. `Stage::restore` rebuilds a stage from the stored certificate, for a stage app started while the collab app is closed. One new test on loopback (33 in all). The `Resp` enum gained a variant, which is why this is 0.8.
+
+**Why:** C5. The user's identity key stays in the collab app. A stage app runs under its own instance key and is trusted through the owner-only registry, so two processes never share one peer id.
+
+**Release:** tag v0.8.0, published on crates.io after green CI on 377fafa.
+
 ## 2026-12-03 - Released 0.7.0: the stage-app component and the local control channel
 
 **What changed:** a `stage` module that the drum machine, the monitor and the controller all use for their collab controls. `Stage` gates each action. With a fresh host view (re-auth every `RE_AUTH_MS`) the view decides. Without one, a host-signed `Cert` stored on disk decides until it expires (24 h). With neither, the action is locked. `Gate::Locked` and `Gate::NeedsConsent` carry the reasons and an Open in Collab deep link. `strip()` and `status_line()` give the thin presence strip. `Cert` can be issued, verified, and saved and loaded owner-only. Editing the stored file breaks the signature. The protocol gains `Req::Cert` / `Resp::Cert` and `client::cert`. A `local` module holds the per-user registry of running SongNotes apps (it also reads the drum machine's instance entries) and the `/songnotes/local` protocol: `Open` a link in the collab app and push a `Status` line. Only peers in the registry are served. Three new tests (31 in all). The protocol gained a request kind, which is why this is 0.7.
