@@ -2,6 +2,14 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-02 - Released 0.3.0: the collab protocol
+
+**What changed:** a new `service` module with the `/songnotes/collab` protocol. `Join` and `Status` cover joining. `Sync` returns a `ProjectView`: people with roles, the apps each is in, and the signed audit entries the caller may see. `Here` reports which app a person is in. `client` has an async call for each. `RE_AUTH_MS` is 5 s; presence refreshes every 20 s and lasts 60 s. `audit_line` renders an entry as text. One new test (23 in all) covers the protocol id, the audit lines, a view whose audit verifies and a forged entry that does not.
+
+**Why:** C3. Stage apps read presence and their standing through this crate, and the collab app serves it.
+
+**Release:** tag v0.3.0, published on crates.io after green CI on 7aa4e0c.
+
 ## 2026-12-02 - Released 0.2.0: links name the host
 
 **What changed:** `JoinLink` gains `host` and `addrs` (dial hints) with `with_host` and `with_addrs`; tokens are `project.invite[.host[.addr~addr]]` and 0.1 two-part tokens still parse. `JoinLink` is `#[non_exhaustive]`. `Session` links name this node as the host. Two new tests (22 in all).
