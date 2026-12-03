@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+Fixed the crate categories so the crate can be published; 0.1.0 and 0.1.1 were tagged but never reached crates.io.
+
 ## [0.1.1] - 2026-12-02
 
 Fixed the crate keywords so the crate can be published; 0.1.0 was tagged but never reached crates.io.

@@ -10,7 +10,7 @@ repository = "https://github.com/WeirdBrains/weirdnet-songnotes"
 documentation = "https://docs.rs/weirdnet-songnotes"
 readme = "README.md"
 keywords = ["songnotes", "collaboration", "music", "p2p", "weirdnet"]
-categories = ["network-programming,multimedia::audio"]
+categories = ["network-programming", "multimedia::audio"]
 include = ["src/**", "examples/**", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [lints.rust]

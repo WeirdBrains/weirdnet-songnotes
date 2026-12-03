@@ -2,6 +2,10 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-02 - Categories fixed
+
+The v0.1.1 tag (release commit aae1b0b) was not published either: crates.io refused the categories, which the scaffold had joined into one string. Fixed on main; released as 0.1.2.
+
 ## 2026-12-02 - Keywords fixed
 
 The v0.1.0 tag (release commit 326bcf2) was never published to crates.io: it listed six keywords and crates.io allows five. The keywords are fixed on main and the crate is released as 0.1.1.
