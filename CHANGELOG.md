@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-03
+
 ### Added
 
 - `transport` (S4): the session clock and transport, with the host as the clock master.
