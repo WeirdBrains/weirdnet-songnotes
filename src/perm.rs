@@ -48,6 +48,8 @@ pub const CHAT_READ: &str = "chat.read";
 pub const CHAT_WRITE: &str = "chat.write";
 /// Moderate the chat.
 pub const CHAT_MANAGE: &str = "chat.manage";
+/// Start, stop, move and change the tempo of the session's transport.
+pub const TRANSPORT_CONTROL: &str = "transport.control";
 
 /// Every permission, in catalog order.
 pub const ALL: &[&str] = &[
@@ -75,4 +77,5 @@ pub const ALL: &[&str] = &[
     CHAT_READ,
     CHAT_WRITE,
     CHAT_MANAGE,
+    TRANSPORT_CONTROL,
 ];

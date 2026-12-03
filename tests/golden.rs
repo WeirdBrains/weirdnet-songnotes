@@ -57,7 +57,8 @@ fn the_editor_preset() {
             MIC_TALK,
             MIC_LISTEN,
             CHAT_READ,
-            CHAT_WRITE
+            CHAT_WRITE,
+            TRANSPORT_CONTROL
         ]
     );
 }

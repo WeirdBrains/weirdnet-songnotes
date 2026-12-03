@@ -15,6 +15,8 @@
 //!   states and Open in Collab links, and a host-signed certificate to enforce from while the
 //!   host is not answering. [`local`] is the registry of apps on one machine and the local
 //!   control channel that opens the collab app at a panel.
+//! * [`transport`] is the session clock and transport: the host is the clock master, followers
+//!   learn their offset and the plan (start, tempo on bar boundaries), and may ask for changes.
 //! * [`talk`] is the talkback policy: voices, host mutes and the stream kind that keeps talkback
 //!   out of music takes.
 //!
@@ -31,6 +33,7 @@ pub mod service;
 mod session;
 pub mod stage;
 pub mod talk;
+pub mod transport;
 
 pub use link::{AnyLink, DeepLink, JoinLink, LinkError, Panel};
 pub use roles::{EDITOR, ENGINEER, HOST, LISTENER, VIEWER, roles};

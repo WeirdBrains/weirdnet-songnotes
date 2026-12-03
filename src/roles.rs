@@ -19,7 +19,7 @@ pub const MIC_SWITCH: &str = "mic switch";
 /// The SongNotes role table.
 ///
 /// * Host: everything, but the audio owner's consent and the local mic switch still apply.
-/// * Editor: edit, load, save, publish, listen, export, talk, viewer links, and record with consent.
+/// * Editor: edit, load, save, publish, listen, export, talk, viewer links, the transport, and record with consent.
 /// * Engineer: listen, export, route (connect with consent and manage), record with consent, talk.
 /// * Viewer: presence, listen, talkback listen and chat. The default role.
 /// * Listener: recording and stream listening, chat reading and talkback listening.
@@ -47,6 +47,7 @@ pub fn roles() -> RoleTable {
                 MIC_LISTEN,
                 CHAT_READ,
                 CHAT_WRITE,
+                TRANSPORT_CONTROL,
             ])
             .inviting(&[VIEWER]),
         )

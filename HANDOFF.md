@@ -2,6 +2,19 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-03 - The session clock and transport (S4)
+
+- What changed: the `transport` module, `perm::TRANSPORT_CONTROL` (Host and Editor), and the `metronome` example.
+  - The plan is musical: segments of beat, session time and tempo. A start is a lead (1 s) ahead. A tempo change lands on the first bar boundary at least a lead ahead.
+  - A follower keeps the exchange with the shortest round trip among the last 16, as an NTP-style offset.
+- Why: S4 in the drum machine plan. The host is the clock master (question 17), and transport and tempo travel on the session's protocol, not as routed audio (question 22).
+- Checks:
+  - fmt, clippy `-D warnings`, doc `-D warnings`, tests.
+  - tests/transport.rs covers the arithmetic, tempo on bar boundaries, stop and locate, the shortest round trip winning, and the control right.
+  - tests/transport_net.rs runs over loopback nodes: the offset is within half the round trip, a refused and then an allowed start, and the tempo reaching the follower.
+- By hand: one metronome host and two followers, as three processes. The host ran at 100 bpm, then 150 from bar 3. Both followers printed every beat 0.01 to 1.98 ms after its due time (median 0.98, 46 beats; that is the print loop's 1 ms sleep), and both switched tempo at bar 3. Round trip 0.10 to 0.12 ms.
+- Next: the drum machine and the controller's test source follow it (the S4 proof), then release.
+
 ## 2026-12-03 - Released 0.9.0: talkback policy (C6)
 
 - Released `weirdnet-songnotes` 0.9.0 (tag v0.9.0) after green CI on 0cd0b6b. On [crates.io](https://crates.io/crates/weirdnet-songnotes/0.9.0); docs at [docs.rs](https://docs.rs/weirdnet-songnotes/0.9.0/weirdnet_songnotes/).

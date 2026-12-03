@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- `transport` (S4): the session clock and transport, with the host as the clock master.
+  - `TransportHost`: start a lead ahead, stop, locate, and tempo changes on the next bar boundary a lead ahead. It keeps the list of followers that reported themselves `Ready`.
+  - `TransportFollower`: the clock offset from the exchange with the shortest round trip among the last 16, the `Plan` (beats against session time as `Segment`s), and conversion between beats and local time.
+  - `TransportReq` / `TransportResp` on `/songnotes/transport`, with `service::{TransportService, authorizer, sync, control}`, plus `monotonic_ns`.
+- `perm::TRANSPORT_CONTROL` (`transport.control`), held by the Host and the Editor.
+- Example `metronome`: hosts the transport or follows it in a few lines.
+
 ## [0.9.0] - 2026-12-03
 
 ### Added
