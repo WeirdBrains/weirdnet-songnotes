@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-03
+
 ### Added
 
 - `stage`: the stage-app side of a collab-managed session (C5), shared by the drum machine, the monitor and the controller. `Stage` reads the host's view of the project, keeps a host-signed `Cert` (where you stand, your rights with their reasons, the people and their roles; a day by default), saves it owner-only, and answers `gate(permission)` with `Allowed`, `Locked` (reasons and an Open in Collab deep link) or `NeedsConsent`: from the fresh view while the host answers, from the stored certificate until it expires when it does not, and locked otherwise. `strip` and `status_line` are the thin presence strip. A stage app has no call that changes a role, a link or a grant.
