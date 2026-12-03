@@ -217,6 +217,12 @@ pub enum Req {
         /// The last sequence number you saw.
         since: u64,
     },
+    /// The host's signed certificate of where you stand (C5), for a stage app to enforce on
+    /// its own while the host does not answer.
+    Cert {
+        /// The project.
+        project: ProjectId,
+    },
 }
 
 /// The host's answer to a join or status request.
@@ -254,6 +260,8 @@ pub enum Resp {
     Seq(u64),
     /// To `Chat`.
     Chat(ChatPage),
+    /// To `Cert`.
+    Cert(Box<crate::stage::Cert>),
 }
 
 /// One audit entry as a line of text; `name` turns an id into how the reader knows them.
@@ -507,6 +515,14 @@ pub mod client {
         match s.call(&Req::Chat { project: project.clone(), since }).await? {
             Resp::Chat(p) => Ok(p),
             _ => Err(bad("chat")),
+        }
+    }
+
+    /// The host's signed certificate of where you stand.
+    pub async fn cert(s: &Session<Req, Resp>, project: &ProjectId) -> Result<crate::stage::Cert, ServiceError> {
+        match s.call(&Req::Cert { project: project.clone() }).await? {
+            Resp::Cert(c) => Ok(*c),
+            _ => Err(bad("a certificate")),
         }
     }
 }

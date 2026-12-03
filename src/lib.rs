@@ -11,16 +11,23 @@
 //! * [`service`] is the `/songnotes/collab` protocol every SongNotes app speaks to a host: join,
 //!   standing, the project view with people, presence and audit, and "I am in this app".
 //!
+//! * [`stage`] is the stage-app side of a collab-managed session: the strip, gates with locked
+//!   states and Open in Collab links, and a host-signed certificate to enforce from while the
+//!   host is not answering. [`local`] is the registry of apps on one machine and the local
+//!   control channel that opens the collab app at a panel.
+//!
 //! Standalone host mode is a [`Session`] with one host, the Viewer role as the default and host
 //! approval on the link ([`Session::standalone`]).
 #![forbid(unsafe_code)]
 
 pub mod link;
 pub mod live;
+pub mod local;
 pub mod perm;
 pub mod roles;
 pub mod service;
 mod session;
+pub mod stage;
 
 pub use link::{AnyLink, DeepLink, JoinLink, LinkError, Panel};
 pub use roles::{EDITOR, ENGINEER, HOST, LISTENER, VIEWER, roles};
