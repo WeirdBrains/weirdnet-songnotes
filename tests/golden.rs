@@ -1,0 +1,313 @@
+//! Golden tests: the role presets, the links, and the session flow.
+use weirdnet_songnotes::perm::*;
+use weirdnet_songnotes::*;
+
+const T: i64 = 1_800_000_000_000;
+
+fn kp() -> Keypair {
+    Keypair::generate_ed25519()
+}
+
+fn uid(k: &Keypair) -> UserId {
+    UserId::of_keypair(k)
+}
+
+/// Every role, with exactly the permissions it holds by preset.
+fn preset(role: &str) -> Vec<&'static str> {
+    let t = roles();
+    ALL.iter().copied().filter(|p| t.grants(&RoleId::new(role), &Permission::new(*p))).collect()
+}
+
+#[test]
+fn the_catalog_lists_every_permission_once() {
+    let mut seen = std::collections::BTreeSet::new();
+    for p in ALL {
+        assert!(seen.insert(*p), "{p} listed twice");
+    }
+    assert_eq!(roles().catalog().len(), ALL.len(), "the role table and the constants agree");
+    for p in roles().catalog() {
+        assert!(ALL.contains(&p.as_str()), "{p} is not in perm::ALL");
+    }
+}
+
+#[test]
+fn the_host_holds_everything() {
+    assert_eq!(preset(HOST), ALL);
+}
+
+#[test]
+fn the_editor_preset() {
+    assert_eq!(
+        preset(EDITOR),
+        [
+            SESSION_JOIN,
+            SESSION_INVITE,
+            PRESENCE_READ,
+            PROJECT_EDIT,
+            PROJECT_LOAD,
+            PROJECT_SAVE,
+            RECORDING_LISTEN,
+            RECORDING_EXPORT,
+            FEED_READ,
+            FEED_WRITE,
+            STREAM_PUBLISH,
+            STREAM_SUBSCRIBE,
+            STREAM_RECORD,
+            ROUTE_PUBLISH,
+            MIC_TALK,
+            MIC_LISTEN,
+            CHAT_READ,
+            CHAT_WRITE
+        ]
+    );
+}
+
+#[test]
+fn the_engineer_preset() {
+    assert_eq!(
+        preset(ENGINEER),
+        [
+            SESSION_JOIN,
+            PRESENCE_READ,
+            RECORDING_LISTEN,
+            RECORDING_EXPORT,
+            FEED_READ,
+            STREAM_SUBSCRIBE,
+            STREAM_RECORD,
+            ROUTE_PUBLISH,
+            ROUTE_CONNECT,
+            ROUTE_MANAGE,
+            MIC_TALK,
+            MIC_LISTEN,
+            CHAT_READ,
+            CHAT_WRITE
+        ]
+    );
+    assert!(!preset(ENGINEER).contains(&PROJECT_EDIT), "an engineer does not change the project");
+}
+
+#[test]
+fn the_viewer_and_listener_presets() {
+    assert_eq!(preset(VIEWER), [SESSION_JOIN, PRESENCE_READ, RECORDING_LISTEN, FEED_READ, STREAM_SUBSCRIBE, MIC_LISTEN, CHAT_READ, CHAT_WRITE]);
+    assert_eq!(preset(LISTENER), [SESSION_JOIN, RECORDING_LISTEN, STREAM_SUBSCRIBE, MIC_LISTEN, CHAT_READ]);
+    assert_eq!(roles().default_role(), Some(&RoleId::new(VIEWER)), "a new invitee is a viewer");
+    for p in preset(LISTENER) {
+        assert!(preset(VIEWER).contains(&p), "{p}: a viewer can do whatever a listener can");
+    }
+}
+
+#[test]
+fn nobody_but_the_host_manages_or_reads_the_manage_permissions() {
+    for r in [EDITOR, ENGINEER, VIEWER, LISTENER] {
+        for p in [SESSION_MANAGE, MIC_MANAGE, MIC_RECORD, CHAT_MANAGE] {
+            assert!(!preset(r).contains(&p), "{r} must not hold {p}");
+        }
+    }
+}
+
+#[test]
+fn the_gates() {
+    let t = roles();
+    for p in [STREAM_RECORD, MIC_RECORD, ROUTE_CONNECT] {
+        assert_eq!(t.gate_of(&Permission::new(p)), Some(&weirdnet_collab::Gate::OwnerConsent), "{p}");
+    }
+    assert_eq!(t.gate_of(&Permission::new(MIC_TALK)), Some(&weirdnet_collab::Gate::Local("mic switch".into())));
+    for p in ALL {
+        if ![STREAM_RECORD, MIC_RECORD, ROUTE_CONNECT, MIC_TALK].contains(p) {
+            assert!(t.gate_of(&Permission::new(*p)).is_none(), "{p} has no gate");
+        }
+    }
+}
+
+#[test]
+fn who_may_invite_whom() {
+    let t = roles();
+    for target in [EDITOR, ENGINEER, VIEWER, LISTENER] {
+        assert!(t.may_invite_as(&RoleId::new(HOST), &RoleId::new(target)));
+    }
+    assert!(t.may_invite_as(&RoleId::new(EDITOR), &RoleId::new(VIEWER)));
+    for target in [EDITOR, ENGINEER, LISTENER, HOST] {
+        assert!(!t.may_invite_as(&RoleId::new(EDITOR), &RoleId::new(target)), "an editor does not make {target} links");
+    }
+    for creator in [ENGINEER, VIEWER, LISTENER] {
+        assert!(!t.may_invite_as(&RoleId::new(creator), &RoleId::new(VIEWER)));
+    }
+}
+
+// ---- links ----------------------------------------------------------------------------------
+
+#[test]
+fn join_links_round_trip() {
+    for (p, i) in [("summer-beat", "inv-1"), ("a.b c/d", "x%y.z"), ("ünï", "e")] {
+        let l = JoinLink::new(ProjectId::new(p), weirdnet_collab::RecordId::new(i));
+        let s = l.to_string();
+        assert!(s.starts_with("weirdnet-songnotes://join/"));
+        assert!(!s.contains(' '));
+        assert_eq!(s.parse::<JoinLink>().unwrap(), l, "{s}");
+        assert_eq!(JoinLink::from_token(&l.token()).unwrap(), l);
+    }
+}
+
+#[test]
+fn a_join_link_has_a_fixed_form() {
+    let l = JoinLink::new(ProjectId::new("summer-beat"), weirdnet_collab::RecordId::new("i1"));
+    assert_eq!(l.to_string(), "weirdnet-songnotes://join/summer-beat.i1");
+    let odd = JoinLink::new(ProjectId::new("a b"), weirdnet_collab::RecordId::new("c.d"));
+    assert_eq!(odd.to_string(), "weirdnet-songnotes://join/a%20b.c%2Ed");
+}
+
+#[test]
+fn bad_join_links_are_refused() {
+    for bad in [
+        "",
+        "https://x/join/a.b",
+        "weirdnet-songnotes://join/",
+        "weirdnet-songnotes://join/abc",
+        "weirdnet-songnotes://join/.b",
+        "weirdnet-songnotes://join/a.",
+        "weirdnet-songnotes://join/a.b.c",
+        "weirdnet-songnotes://join/a%zz.b",
+        "weirdnet-songnotes://join/a%4.b",
+    ] {
+        assert!(bad.parse::<JoinLink>().is_err(), "{bad:?} should not parse");
+    }
+    assert_eq!("weirdnet-songnotes://collab/p/chat".parse::<JoinLink>(), Err(LinkError::Form));
+    assert_eq!("nope".parse::<JoinLink>(), Err(LinkError::Scheme));
+}
+
+#[test]
+fn deep_links() {
+    let d: DeepLink = "weirdnet-songnotes://collab/summer-beat/people".parse().unwrap();
+    assert_eq!(d, DeepLink { project: ProjectId::new("summer-beat"), panel: Panel::People });
+    assert_eq!(d.to_string(), "weirdnet-songnotes://collab/summer-beat/people");
+    let bare: DeepLink = "weirdnet-songnotes://collab/summer-beat".parse().unwrap();
+    assert_eq!(bare.panel, Panel::Collab);
+    let future: DeepLink = "weirdnet-songnotes://collab/p/mixer".parse().unwrap();
+    assert_eq!(future.panel, Panel::Other("mixer".into()));
+    assert_eq!(future.to_string(), "weirdnet-songnotes://collab/p/mixer", "an unknown panel survives a round trip");
+    for p in [Panel::Collab, Panel::People, Panel::Chat, Panel::Stage, Panel::Routing, Panel::Recordings, Panel::Settings] {
+        let l = DeepLink { project: ProjectId::new("x y"), panel: p };
+        assert_eq!(l.to_string().parse::<DeepLink>().unwrap(), l);
+    }
+    for bad in
+        ["weirdnet-songnotes://collab/", "weirdnet-songnotes://collab//chat", "weirdnet-songnotes://collab/p/a/b", "weirdnet-songnotes://join/p.i"]
+    {
+        assert!(bad.parse::<DeepLink>().is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn any_link() {
+    assert!(matches!("weirdnet-songnotes://join/p.i".parse::<AnyLink>(), Ok(AnyLink::Join(_))));
+    assert!(matches!("weirdnet-songnotes://collab/p/chat".parse::<AnyLink>(), Ok(AnyLink::Open(_))));
+    assert_eq!("weirdnet-songnotes://other/x".parse::<AnyLink>(), Err(LinkError::Form));
+}
+
+// ---- the session ----------------------------------------------------------------------------
+
+#[test]
+fn standalone_host_mode_viewer_default_and_host_approval() {
+    let host = kp();
+    let mut s = Session::standalone("summer-beat", host.clone(), T).unwrap();
+    let link = s.quick_link(T + 1).unwrap();
+    let text = link.to_string();
+    let guest = kp();
+    let parsed: JoinLink = text.parse().unwrap();
+    assert_eq!(s.join(&parsed, &uid(&guest), T + 2).unwrap(), Joined::Pending);
+    assert!(!s.can(&uid(&guest), RECORDING_LISTEN, T + 3), "waiting is not membership");
+    assert_eq!(s.pending(), [uid(&guest)]);
+    s.approve(&uid(&guest), T + 4).unwrap();
+    assert!(s.can(&uid(&guest), RECORDING_LISTEN, T + 5));
+    assert!(s.can(&uid(&guest), CHAT_WRITE, T + 5));
+    assert!(!s.can(&uid(&guest), PROJECT_EDIT, T + 5), "a viewer does not edit");
+    assert!(!s.can(&uid(&guest), SESSION_INVITE, T + 5));
+    assert!(s.can(&s.me(), SESSION_MANAGE, T + 5));
+    // a link expires after a day
+    let late = kp();
+    assert!(s.join(&parsed, &uid(&late), T + 2 * 86_400_000).is_err());
+}
+
+#[test]
+fn deny_turns_a_person_away() {
+    let mut s = Session::standalone("p", kp(), T).unwrap();
+    let link = s.quick_link(T).unwrap();
+    let g = kp();
+    s.join(&link, &uid(&g), T + 1).unwrap();
+    s.deny(&uid(&g), T + 2).unwrap();
+    assert!(s.pending().is_empty());
+    assert!(!s.can(&uid(&g), PRESENCE_READ, T + 3));
+}
+
+#[test]
+fn a_link_for_another_project_is_refused() {
+    let mut a = Session::host("a", kp(), T).unwrap();
+    let mut b = Session::host("b", kp(), T).unwrap();
+    let link = a.quick_link(T).unwrap();
+    assert_eq!(b.join(&link, &uid(&kp()), T + 1), Err(SessionError::WrongProject));
+}
+
+#[test]
+fn links_with_roles_and_direct_invites() {
+    let mut s = Session::host("p", kp(), T).unwrap();
+    let link = s.share_link(EDITOR, 1000, Some(1), Approval::Auto, T).unwrap();
+    let ana = kp();
+    assert_eq!(s.join(&link, &uid(&ana), T + 1).unwrap(), Joined::Member(RoleId::new(EDITOR)));
+    assert!(s.can(&uid(&ana), PROJECT_EDIT, T + 2));
+    assert!(s.join(&link, &uid(&kp()), T + 2).is_err(), "one use");
+    let ben = kp();
+    let inv = s.invite_contact(&uid(&ben), ENGINEER, 1000, T + 3).unwrap();
+    let as_link = JoinLink::new(s.project().id().clone(), inv.id);
+    assert!(s.join(&as_link, &uid(&kp()), T + 4).is_err(), "not the addressee");
+    assert_eq!(s.join(&as_link, &uid(&ben), T + 4).unwrap(), Joined::Member(RoleId::new(ENGINEER)));
+    assert!(s.can(&uid(&ben), ROUTE_MANAGE, T + 5));
+}
+
+#[test]
+fn recording_a_bandmate_asks_for_their_consent() {
+    let mut s = Session::host("p", kp(), T).unwrap();
+    let (ana, ben) = (kp(), kp());
+    let l = s.share_link(EDITOR, 1000, None, Approval::Auto, T).unwrap();
+    s.join(&l, &uid(&ana), T + 1).unwrap();
+    let l = s.share_link(ENGINEER, 1000, None, Approval::Auto, T).unwrap();
+    s.join(&l, &uid(&ben), T + 1).unwrap();
+    // asking whether Ben may record Ana's stream: not yet, and the request says whose answer it needs
+    let e = s.can_audio(&uid(&ben), STREAM_RECORD, &uid(&ana), Some("ana-dry"), T + 2);
+    assert_eq!(e.decision, Decision::NeedsConsent { owner: uid(&ana) });
+    let req = s.consent_request(&uid(&ben), STREAM_RECORD, &uid(&ana), Some("ana-dry"), T + 2).unwrap();
+    assert_eq!(req.message("Ben"), "Ben wants to record your audio (ana-dry)");
+    assert_eq!(req.owner, uid(&ana));
+    // someone else cannot answer for Ana, not even the host
+    assert_eq!(s.grant(&kp(), &req, Duration::Once, T + 3), Err(SessionError::NotYours));
+    assert!(!s.can_audio(&uid(&ben), STREAM_RECORD, &uid(&ana), Some("ana-dry"), T + 3).allowed());
+    // Ana says yes, for that stream only
+    s.grant(&ana, &req, Duration::Always, T + 4).unwrap();
+    assert!(s.can_audio(&uid(&ben), STREAM_RECORD, &uid(&ana), Some("ana-dry"), T + 5).allowed());
+    assert!(!s.can_audio(&uid(&ben), STREAM_RECORD, &uid(&ana), Some("ana-mix"), T + 5).allowed());
+    assert!(s.consent_request(&uid(&ben), STREAM_RECORD, &uid(&ana), Some("ana-dry"), T + 5).is_none(), "nothing left to ask");
+    // a viewer cannot ask at all: the role does not hold the permission
+    let v = kp();
+    let l = s.quick_link(T).unwrap();
+    s.join(&l, &uid(&v), T + 6).unwrap();
+    s.approve(&uid(&v), T + 7).unwrap();
+    assert!(s.consent_request(&uid(&v), STREAM_RECORD, &uid(&ana), None, T + 8).is_none());
+    // routing and talkback recording read right in the prompt
+    let r = ConsentRequest {
+        project: s.project().id().clone(),
+        requester: uid(&ben),
+        owner: uid(&ana),
+        permission: Permission::new(ROUTE_CONNECT),
+        stream: None,
+    };
+    assert_eq!(r.message("Ben"), "Ben wants to connect to your audio");
+}
+
+#[test]
+fn explain_shows_the_chain() {
+    let mut s = Session::host("p", kp(), T).unwrap();
+    let g = kp();
+    let l = s.share_link(LISTENER, 1000, None, Approval::Auto, T).unwrap();
+    s.join(&l, &uid(&g), T + 1).unwrap();
+    let e = s.explain(&uid(&g), CHAT_WRITE, T + 2);
+    assert_eq!(e.decision, Decision::Denied);
+    assert_eq!(e.chain, [Step::RoleDefault { role: RoleId::new(LISTENER), granted: false }, Step::DefaultDeny]);
+}

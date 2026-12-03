@@ -1,0 +1,27 @@
+[package]
+name = "weirdnet-songnotes"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+description = "SongNotes collaboration: the roles, permissions, links and consent requests for a SongNotes session, built on weirdnet-collab."
+authors = ["Weird Brains LLC"]
+license = "BSD-3-Clause"
+repository = "https://github.com/WeirdBrains/weirdnet-songnotes"
+documentation = "https://docs.rs/weirdnet-songnotes"
+readme = "README.md"
+keywords = ["songnotes", "collaboration", "music", "p2p", "weirdnet", "weirdnet"]
+categories = ["network-programming,multimedia::audio"]
+include = ["src/**", "examples/**", "README.md", "CHANGELOG.md", "LICENSE"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+
+[dependencies]
+weirdnet-collab = "0.1"
+weirdnet-contacts = "0.1"
+weirdnet-net = "0.8.2"
+thiserror = "2"
