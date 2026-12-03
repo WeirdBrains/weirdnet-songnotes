@@ -2,6 +2,14 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-03: 0.9.0 released (talkback policy, C6)
+
+- Released `weirdnet-songnotes` 0.9.0 (tag v0.9.0) after green CI on 0cd0b6b. On [crates.io](https://crates.io/crates/weirdnet-songnotes/0.9.0); docs at [docs.rs](https://docs.rs/weirdnet-songnotes/0.9.0/weirdnet_songnotes/).
+- The release run was interrupted after the tag push and before the upload; I finished it with `scripts/weirdnet-release/run crates --tag v0.9.0 --yes`.
+- What changed: `talk` (`TalkRoom`, `TalkState`, `Speaker`, `stream_id`, `KIND_PARAM`/`TALKBACK_KIND`, `talkback_param`, `is_talkback`); `service::Req::{Talk, Mic, MuteMic}` answered with `Resp::Talk`; `local::Req::Talking`, `Resp::Talking` and `local::talking` for ducking.
+- Checks run: fmt, clippy `-D warnings`, docs `-D warnings`, 36 tests (talk room mutes, kicks and stale voices; stream ids; `talking` over loopback).
+- Next: the collab app serves the talk requests and carries the voices; the drum machine ducks.
+
 ## 2026-12-03 - Released 0.8.0: stage views through the collab app
 
 **What changed:** `local::Req::View` / `Resp::View(LocalView)` and `local::view_from`. A stage app asks the collab app on its machine for the fresh view of a project and the host's certificate. The collab app asks the host, or answers itself if it is the host, and reports the stage app's presence there. `ControlService` handlers are now async. `Stage::restore` rebuilds a stage from the stored certificate, for a stage app started while the collab app is closed. One new test on loopback (33 in all). The `Resp` enum gained a variant, which is why this is 0.8.
