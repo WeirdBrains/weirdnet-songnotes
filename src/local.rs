@@ -172,6 +172,16 @@ pub enum Req {
         /// The line.
         line: String,
     },
+    /// "Who may listen?": which members' apps may do `permission` (one of
+    /// [`crate::service::PEER_PERMISSIONS`]) to this machine's user's audio in `project`, as the host answers
+    /// [`crate::service::Req::Peers`]. A stage app that sends audio calls this every `RE_AUTH_MS` and keeps the answer in a
+    /// [`crate::stage::PeerGate`].
+    Peers {
+        /// The project.
+        project: String,
+        /// The permission.
+        permission: String,
+    },
     /// "Is someone talking?" in `project`: whether talkback is audible on this machine now, for
     /// ducking the music. A stage app may poll it every few hundred ms.
     Talking {
@@ -191,6 +201,8 @@ pub enum Resp {
     View(Box<LocalView>),
     /// The answer to [`Req::Talking`].
     Talking(bool),
+    /// The answer to [`Req::Peers`].
+    Peers(Vec<crate::service::PeerRight>),
 }
 
 /// The answer to [`Req::View`]: who this machine's user is, the host's fresh view and a
@@ -203,6 +215,10 @@ pub struct LocalView {
     pub view: crate::ProjectView,
     /// The host's certificate for `me`.
     pub cert: Option<crate::stage::Cert>,
+    /// Where the host can be reached (its listen addresses as this collab app knows them), for a stage app that talks to the
+    /// host itself, such as following the session transport. Empty from collab apps before 0.11.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub host_addrs: Vec<String>,
 }
 
 /// Serves the control channel: requests from peers in `registry` go to `handle`.
@@ -236,6 +252,7 @@ where
             Req::View { .. } => "local.view",
             Req::Status { .. } => "local.status",
             Req::Talking { .. } => "local.talking",
+            Req::Peers { .. } => "local.peers",
         })
     }
 
@@ -271,7 +288,22 @@ pub async fn view_from(
     match s.call(&Req::View { project: project.into(), app: app.into(), activity }).await? {
         Resp::View(v) => Ok(*v),
         Resp::Refused(why) => Err(ServiceError::Refused { reason: why }),
-        Resp::Done | Resp::Talking(_) => Err(ServiceError::Refused { reason: "unexpected".into() }),
+        _ => Err(ServiceError::Refused { reason: "unexpected".into() }),
+    }
+}
+
+/// Asks the collab app at `entry` which members' apps may do `permission` to this user's audio in `project`.
+pub async fn peers_from(
+    client: &weirdnet_service::Client,
+    entry: &Entry,
+    project: &str,
+    permission: &str,
+) -> Result<Vec<crate::service::PeerRight>, ServiceError> {
+    let s = client.session::<Req, Resp>(&entry.peer, &protocol()).await?;
+    match s.call(&Req::Peers { project: project.into(), permission: permission.into() }).await? {
+        Resp::Peers(p) => Ok(p),
+        Resp::Refused(why) => Err(ServiceError::Refused { reason: why }),
+        _ => Err(ServiceError::Refused { reason: "unexpected".into() }),
     }
 }
 

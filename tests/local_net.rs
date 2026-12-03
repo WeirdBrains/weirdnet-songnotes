@@ -7,6 +7,7 @@ use weirdnet_net::{DiscoveryMode, Handler, Node, NodeConfig, PeerId, WEIRDNET};
 use weirdnet_service::net::{NetDialer, Server};
 use weirdnet_service::{Client, ServiceError, SessionOptions};
 use weirdnet_songnotes::local::{self, ControlService, Entry, LocalView, Registry, Req, Resp};
+use weirdnet_songnotes::service::PeerRight;
 use weirdnet_songnotes::stage::{CERT_TTL_MS, Cert, Gate, Stage};
 use weirdnet_songnotes::{Activity, Decision, Explained, Keypair, Permission, Person, ProjectId, ProjectView, RoleId, Standing, Step, UserId};
 
@@ -43,8 +44,20 @@ fn node(serve: Option<Serve>) -> N {
                     Req::View { project, .. } if project == "p1" => {
                         let view = view(&UserId::of_keypair(&host), &me);
                         let cert = Cert::issue(&host, &view, &me, now(), CERT_TTL_MS).ok();
-                        Resp::View(Box::new(LocalView { me, view, cert }))
+                        Resp::View(Box::new(LocalView { me, view, cert, host_addrs: vec!["/ip4/127.0.0.1/tcp/1".into()] }))
                     }
+                    Req::Peers { project, permission } if project == "p1" => Resp::Peers(vec![PeerRight {
+                        peer: "dm-peer".into(),
+                        user: me.clone(),
+                        app: "drummachine".into(),
+                        right: Explained {
+                            who: me.clone(),
+                            permission: Permission::new(&permission),
+                            decision: Decision::Allowed,
+                            chain: vec![Step::OwnAudio],
+                        },
+                    }]),
+                    Req::Peers { .. } => Resp::Refused("unknown-project".into()),
                     Req::View { .. } => Resp::Refused("unknown-project".into()),
                     Req::Talking { project } => Resp::Talking(project == "p1"),
                     _ => Resp::Done,
@@ -116,6 +129,7 @@ async fn a_registered_stage_app_gets_the_view_and_a_stranger_is_refused() {
     let lv = local::view_from(&stage_app.client, &ce, "p1", "drummachine", Activity::Active).await.unwrap();
     let me = UserId::of_keypair(&collab.key);
     assert_eq!(lv.me, me);
+    assert_eq!(lv.host_addrs, vec!["/ip4/127.0.0.1/tcp/1".to_string()]);
     let mut st = Stage::new("drummachine", lv.me.clone(), lv.view.project.clone(), lv.view.host.clone());
     st.apply_view(lv.view, now());
     st.apply_cert(lv.cert.expect("a certificate"), now()).unwrap();
@@ -133,9 +147,17 @@ async fn a_registered_stage_app_gets_the_view_and_a_stranger_is_refused() {
     assert_eq!(local::open_in(&stage_app.client, &ce, "weirdnet-songnotes://collab/p1/people").await.unwrap(), Resp::Done);
     assert_eq!(local::push_status(&stage_app.client, &ce, "drummachine", "p1", "viewer").await.unwrap(), Resp::Done);
     assert!(local::talking(&stage_app.client, &ce, "p1").await.unwrap(), "someone talks in p1");
+
+    // who may listen, passed through the collab app, into a gate a stream authoriser can ask
+    let rows = local::peers_from(&stage_app.client, &ce, "p1", weirdnet_songnotes::perm::ROUTE_CONNECT).await.unwrap();
+    let mut gate = weirdnet_songnotes::stage::PeerGate::new(weirdnet_songnotes::perm::ROUTE_CONNECT);
+    gate.apply(&rows, 10);
+    assert!(gate.check("dm-peer", 11).is_ok());
+    assert!(gate.check("someone", 11).is_err());
+    assert!(local::peers_from(&stage_app.client, &ce, "p2", weirdnet_songnotes::perm::ROUTE_CONNECT).await.is_err());
     assert!(!local::talking(&stage_app.client, &ce, "p2").await.unwrap());
     let n = seen.lock().unwrap().len();
-    assert_eq!(n, 6);
+    assert_eq!(n, 8);
 
     // not in the registry: refused before the handler runs
     match local::open_in(&stranger.client, &ce, "weirdnet-songnotes://collab/p1/people").await {

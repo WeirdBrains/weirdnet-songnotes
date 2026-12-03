@@ -393,7 +393,7 @@ fn the_protocol_and_the_audit_lines() {
         people: vec![Person {
             user: uid(&host),
             role: RoleId::new(HOST),
-            apps: vec![Here { app: "collab".into(), activity: Activity::Active, at_ms: T }],
+            apps: vec![Here { app: "collab".into(), activity: Activity::Active, at_ms: T, peer: None }],
         }],
         audit: s.project().audit_for(&uid(&host)).into_iter().cloned().collect(),
         at_ms: T,

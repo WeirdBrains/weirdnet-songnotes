@@ -64,6 +64,26 @@ pub struct Here {
     pub activity: Activity,
     /// When the report was made (the host's clock when it took it in).
     pub at_ms: i64,
+    /// The app's network peer id, vouched for by the member's collab app (which knows its local stage apps), so another app can
+    /// tell whom an incoming connection acts for. Reports from before 0.11 have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peer: Option<String>,
+}
+
+/// The permissions [`Req::Peers`] answers for: what an audio owner's app needs to decide who may listen.
+pub const PEER_PERMISSIONS: &[&str] = &[crate::perm::ROUTE_CONNECT];
+
+/// One app of a member and that member's decision for a permission, as the host answers [`Req::Peers`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PeerRight {
+    /// The app's network peer id ([`Here::peer`]).
+    pub peer: String,
+    /// The member it acts for.
+    pub user: UserId,
+    /// The app's name.
+    pub app: String,
+    /// The member's decision, with the caller as the audio's owner.
+    pub right: Explained,
 }
 
 /// One person as the project shows them.
@@ -148,6 +168,17 @@ pub enum Req {
         app: String,
         /// Active or idle.
         activity: Activity,
+        /// The app's network peer id, when the caller's collab app reports a stage app it knows ([`Here::peer`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        peer: Option<String>,
+    },
+    /// Which apps of the members may do `permission` to the caller's audio: one [`PeerRight`] per app that reported its peer
+    /// id. Members only; only for [`PEER_PERMISSIONS`]. The host answers without side effects (no consent question is queued).
+    Peers {
+        /// The project.
+        project: ProjectId,
+        /// The permission.
+        permission: String,
     },
     /// May I do `permission` (to `owner`'s audio, optionally one stream)? With `act`, the caller
     /// is about to do it, so a once-only consent is used up. A "needs consent" answer puts the
@@ -292,6 +323,8 @@ pub enum Resp {
     Cert(Box<crate::stage::Cert>),
     /// To `Talk`, `Mic` and `MuteMic`.
     Talk(Box<crate::talk::TalkState>),
+    /// To `Peers`.
+    Peers(Vec<PeerRight>),
 }
 
 /// One audit entry as a line of text; `name` turns an id into how the reader knows them.
@@ -461,9 +494,22 @@ pub mod client {
 
     /// Report that you are in `app`. Call every [`PRESENCE_REFRESH_MS`].
     pub async fn here(s: &Session<Req, Resp>, project: &ProjectId, app: &str, activity: Activity) -> Result<(), ServiceError> {
-        match s.call(&Req::Here { project: project.clone(), app: app.into(), activity }).await? {
+        here_as(s, project, app, activity, None).await
+    }
+
+    /// [`here`] for a stage app on this machine whose network peer id is `peer` (a collab app reporting the apps it serves).
+    pub async fn here_as(s: &Session<Req, Resp>, project: &ProjectId, app: &str, activity: Activity, peer: Option<&str>) -> Result<(), ServiceError> {
+        match s.call(&Req::Here { project: project.clone(), app: app.into(), activity, peer: peer.map(str::to_string) }).await? {
             Resp::Noted => Ok(()),
             _ => Err(bad("noted")),
+        }
+    }
+
+    /// Which members' apps may do `permission` to your audio ([`Req::Peers`]).
+    pub async fn peers(s: &Session<Req, Resp>, project: &ProjectId, permission: &str) -> Result<Vec<PeerRight>, ServiceError> {
+        match s.call(&Req::Peers { project: project.clone(), permission: permission.into() }).await? {
+            Resp::Peers(p) => Ok(p),
+            _ => Err(bad("peers")),
         }
     }
     /// May you do `permission` (to `owner`'s audio, one `stream`)? With `act`, you are about to,

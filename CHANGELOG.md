@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- CA: who may listen, by network peer.
+  - `Here::peer` and `Req::Here { peer }`: the app's network peer id, which the member's collab app vouches for when it reports a stage app on its machine (`client::here_as`). Older reports have none.
+  - `service::Req::Peers { project, permission }` → `Resp::Peers(Vec<PeerRight>)`: each member app that reported its peer, with that member's decision for `permission` to the caller's audio. Members only, for `PEER_PERMISSIONS` (`route.connect`), without side effects. `client::peers`.
+  - `local::Req::Peers` → `local::Resp::Peers`, and `local::peers_from`: the same question, asked through this machine's collab app.
+  - `stage::PeerGate`: the last answer as a synchronous check for a stream authoriser. It fails closed: before the first answer, for a peer it does not name, and once the answer is older than its time to live (`CERT_TTL_MS` by default).
+- `local::LocalView::host_addrs`: where the host can be reached, for a stage app that follows the session transport itself.
+
+The new fields are left out of the encoding when empty, so 0.10 peers read 0.11 messages the same, and 0.11 reads theirs.
+
 ## [0.10.0] - 2026-12-03
 
 ### Added

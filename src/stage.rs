@@ -390,6 +390,76 @@ pub fn default_store(app: &str) -> Option<PathBuf> {
     Some(base.join("songnotes").join(app).join("stage.json"))
 }
 
+/// Who may do one permission to this user's audio, by network peer, as the host last answered
+/// [`crate::service::Req::Peers`]: a check a stream authoriser can make without waiting on the network.
+///
+/// It fails closed. A peer the answer does not name is refused, and so is everyone before the
+/// first answer or once the last one is older than its time to live (by default [`CERT_TTL_MS`],
+/// like the certificate). Refresh it every [`RE_AUTH_MS`]; a refusal from the host takes effect
+/// at the next refresh.
+#[derive(Clone, Debug)]
+pub struct PeerGate {
+    permission: String,
+    ttl_ms: i64,
+    peers: std::collections::BTreeMap<String, (UserId, Result<(), String>)>,
+    at_ms: Option<i64>,
+}
+
+impl PeerGate {
+    /// An empty gate for `permission`, which refuses everyone until [`PeerGate::apply`].
+    pub fn new(permission: &str) -> PeerGate {
+        PeerGate { permission: permission.into(), ttl_ms: CERT_TTL_MS, peers: Default::default(), at_ms: None }
+    }
+
+    /// The same gate with answers living `ttl_ms`.
+    pub fn with_ttl(mut self, ttl_ms: i64) -> PeerGate {
+        self.ttl_ms = ttl_ms;
+        self
+    }
+
+    /// The permission it checks.
+    pub fn permission(&self) -> &str {
+        &self.permission
+    }
+
+    /// Takes the host's fresh answer, replacing the last. Entries for another permission are ignored.
+    pub fn apply(&mut self, answer: &[crate::service::PeerRight], now: i64) {
+        self.peers = answer
+            .iter()
+            .filter(|r| r.right.permission.as_str() == self.permission)
+            .map(|r| {
+                let ok = if r.right.allowed() {
+                    Ok(())
+                } else {
+                    let why = why_lines(&r.right, |u| u.to_string());
+                    Err(format!("{} may not {}: {}", r.user, self.permission, why.last().cloned().unwrap_or_else(|| "no reason given".into())))
+                };
+                (r.peer.clone(), (r.user.clone(), ok))
+            })
+            .collect();
+        self.at_ms = Some(now);
+    }
+
+    /// Whether the last answer is still in force at `now`.
+    pub fn fresh(&self, now: i64) -> bool {
+        self.at_ms.is_some_and(|t| now - t <= self.ttl_ms)
+    }
+
+    /// Whether `peer` may do the permission now: the member it acts for, or why not.
+    pub fn check(&self, peer: &str, now: i64) -> Result<UserId, String> {
+        match self.at_ms {
+            None => return Err("no answer from the host yet".into()),
+            Some(_) if !self.fresh(now) => return Err("the host's last answer is too old".into()),
+            Some(_) => {}
+        }
+        match self.peers.get(peer) {
+            Some((user, Ok(()))) => Ok(user.clone()),
+            Some((_, Err(why))) => Err(why.clone()),
+            None => Err(format!("{peer} is not an app of a member of the project")),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
