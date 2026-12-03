@@ -2,6 +2,14 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-03 - Released 0.5.0: project chat, and consent audited as the owner's
+
+**What changed:** the protocol gains `Say`, `React`, `Unsay` and `Chat`, built on weirdnet-collab 0.2's chat log, with a client call for each. `chat_perms` maps the chat permissions; listeners read only. `mentions_in` resolves `@word` to the one person whose id starts or ends with it. `Grant` and `Revoke` now carry the owner-signed audit entry, and `client::grant` and `revoke` take it, which is why this is 0.5. One new test (25 in all).
+
+**Why:** C4b (chat in the collab app and stage apps), and the C4 audit gap.
+
+**Release:** tag v0.5.0, published on crates.io after green CI on 34a77b0.
+
 ## 2026-12-02 - Released 0.4.0: consent and permissions in the protocol
 
 **What changed:** the protocol gains `Can`, `Grant`, `Revoke` and `Decline`, with a client call for each. `Can` returns the decision and its reasons. With `act` set, it uses up a once-only consent. A "needs consent" answer queues the question for the owner. `ProjectView` now carries the caller's pending consent questions, the grants they gave or hold, and their rights with reasons. Because of those three fields this is 0.4. `sign_grant` and `sign_revocation` sign on the owner's own node; grant ids are 128 random bits. `why_lines`, `decision_word` and `streams_word` render the reasons. One new test (24 in all) covers sign, accept, revoke, a forged revoke and a member override named in the reasons.
