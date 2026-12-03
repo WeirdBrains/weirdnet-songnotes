@@ -2,6 +2,14 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-02 - Released 0.4.0: consent and permissions in the protocol
+
+**What changed:** the protocol gains `Can`, `Grant`, `Revoke` and `Decline`, with a client call for each. `Can` returns the decision and its reasons. With `act` set, it uses up a once-only consent. A "needs consent" answer queues the question for the owner. `ProjectView` now carries the caller's pending consent questions, the grants they gave or hold, and their rights with reasons. Because of those three fields this is 0.4. `sign_grant` and `sign_revocation` sign on the owner's own node; grant ids are 128 random bits. `why_lines`, `decision_word` and `streams_word` render the reasons. One new test (24 in all) covers sign, accept, revoke, a forged revoke and a member override named in the reasons.
+
+**Why:** C4: the collab app's Permissions tab and stage apps' consent prompts.
+
+**Release:** tag v0.4.0, published on crates.io after green CI on 5f72b5f.
+
 ## 2026-12-02 - Released 0.3.0: the collab protocol
 
 **What changed:** a new `service` module with the `/songnotes/collab` protocol. `Join` and `Status` cover joining. `Sync` returns a `ProjectView`: people with roles, the apps each is in, and the signed audit entries the caller may see. `Here` reports which app a person is in. `client` has an async call for each. `RE_AUTH_MS` is 5 s; presence refreshes every 20 s and lasts 60 s. `audit_line` renders an entry as text. One new test (23 in all) covers the protocol id, the audit lines, a view whose audit verifies and a forged entry that does not.
