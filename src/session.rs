@@ -3,7 +3,8 @@ use crate::link::JoinLink;
 use crate::perm;
 use crate::roles::{self, roles};
 use weirdnet_collab::{
-    Approval, Ctx, Decision, Duration, Explained, GrantStreams, Invite, InviteSpec, Permission, Project, ProjectId, Redeemed, RoleId, StreamId,
+    Approval, Ctx, Decision, Duration, Explained, GrantStreams, Handover, HandoverKind, Invite, InviteSpec, Permission, Project, ProjectId, Redeemed,
+    RoleId, StreamId,
 };
 use weirdnet_contacts::UserId;
 use weirdnet_net::Keypair;
@@ -140,6 +141,26 @@ impl Session {
             Redeemed::Joined(role) => Joined::Member(role),
             Redeemed::Pending => Joined::Pending,
         })
+    }
+
+    /// Remove a member (needs `session.manage`).
+    pub fn kick(&mut self, user: &UserId, now: i64) -> Result<(), SessionError> {
+        Ok(self.project.kick(&self.me, user, now)?)
+    }
+
+    /// Ban an identity from the session (needs `session.manage`).
+    pub fn ban(&mut self, user: &UserId, now: i64) -> Result<(), SessionError> {
+        Ok(self.project.ban(&self.me, user, now)?)
+    }
+
+    /// As host, sign a handover of the host role to the member `to`.
+    pub fn hand_over(&self, to: &UserId, kind: HandoverKind, now: i64) -> Result<Handover, SessionError> {
+        Ok(self.project.hand_over(&self.me, to, kind, now)?)
+    }
+
+    /// Become host of this copy of the session with a handover the host signed to you.
+    pub fn accept_handover(&mut self, h: &Handover, now: i64) -> Result<(), SessionError> {
+        Ok(self.project.accept_handover(&self.me, h, now)?)
     }
 
     /// People waiting for approval.

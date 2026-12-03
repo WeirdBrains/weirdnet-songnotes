@@ -21,7 +21,7 @@ dbg_macro = "deny"
 todo = "deny"
 
 [dependencies]
-weirdnet-collab = "0.2"
+weirdnet-collab = "0.3"
 weirdnet-contacts = "0.1"
 weirdnet-net = "0.8.2"
 weirdnet-service = "0.1"
@@ -31,3 +31,4 @@ thiserror = "2"
 
 [dev-dependencies]
 serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }

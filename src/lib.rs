@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 
 pub mod link;
+pub mod live;
 pub mod perm;
 pub mod roles;
 pub mod service;

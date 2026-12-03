@@ -281,6 +281,9 @@ pub fn audit_line(e: &AuditEntry, name: impl Fn(&UserId) -> String) -> String {
         AuditKind::ConsentGranted { owner, grantee, permission, .. } => format!("{} let {} {permission}", name(owner), name(grantee)),
         AuditKind::ConsentRevoked { .. } => format!("{by} took back a consent"),
         AuditKind::SessionOpen { open } => format!("{by} {} the session", if *open { "opened" } else { "closed" }),
+        AuditKind::HostHandedOver { from, left, .. } => {
+            format!("{by} took over as host from {}{}", name(from), if *left { "" } else { " (who could not be reached)" })
+        }
     }
 }
 
