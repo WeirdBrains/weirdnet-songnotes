@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-03
+
 ### Added
 
 - Project chat in the protocol: `Say` (a signed `ChatMessage`), `React`, `Unsay` and `Chat` (changes after a sequence number, as a `ChatPage`), with `client::say`, `react`, `unsay` and `chat`. `chat_perms` names the SongNotes chat permissions (listeners read only). `mentions_in` resolves `@word` against people's ids.
