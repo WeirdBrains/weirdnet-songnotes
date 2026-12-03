@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-02
+
 ### Added
 
 - `Session::resume` picks up a saved project (or a member's copy) with this node's key, and `Session::into_project` hands the project back to save it.
