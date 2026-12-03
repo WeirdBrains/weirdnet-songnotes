@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
 ### Added
 
 - `live`: a live session between stage apps on `/songnotes/live`. One host holds the state (bytes the app defines) and members pull it every 0.5 s with their app and addresses, which gives presence. Members are read-only: the host refuses every proposed edit (`not-allowed` without `project.edit`, `read-only` with it, until co-editing ships). The host keeps a standby handover signed to the first online member by join time, sends that member a copy of the project, and the member takes over after 6 s without an answer; the others follow the standby handover to the new host. A host that leaves sends `TakeOver` to its successor and then answers `Moved`. A kicked or banned member's next pull is refused and its session ends. `Live` has no I/O, so tests wire nodes together in memory; `live::service` serves it and calls it over weirdnet-service.
