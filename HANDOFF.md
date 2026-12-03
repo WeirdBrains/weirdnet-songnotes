@@ -2,6 +2,14 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-02 - Released 0.2.0: links name the host
+
+**What changed:** `JoinLink` gains `host` and `addrs` (dial hints) with `with_host` and `with_addrs`; tokens are `project.invite[.host[.addr~addr]]` and 0.1 two-part tokens still parse. `JoinLink` is `#[non_exhaustive]`. `Session` links name this node as the host. Two new tests (22 in all).
+
+**Why:** the collab app joins over weirdnet-service, so a link must say whom to ask.
+
+**Release:** tag v0.2.0, published on crates.io after green CI on c6090d9.
+
 ## 2026-12-02 - Released 0.1.3: resume a session
 
 **What changed:** `Session::resume(project, key)` picks up a saved project, or a member's copy, and `Session::into_project` hands it back to save. The crate now needs weirdnet-collab 0.1.1 (128-bit random invite ids). One new test saves a session with a member, a pending person and a live link, resumes it and checks all three (20 tests in all).
