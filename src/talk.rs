@@ -15,8 +15,20 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use weirdnet_collab::ProjectId;
 
+/// The stream parameter that names a stream's kind.
+pub const KIND_PARAM: &str = "kind";
 /// The stream kind (the `kind` parameter of the stream's metadata) that marks a talkback stream.
 pub const TALKBACK_KIND: &str = "talkback";
+
+/// The parameter pair to add to a talkback stream's parameters.
+pub fn talkback_param() -> (String, String) {
+    (KIND_PARAM.into(), TALKBACK_KIND.into())
+}
+
+/// Whether a stream with these parameters is talkback.
+pub fn is_talkback(params: &[(String, String)]) -> bool {
+    params.iter().any(|(k, v)| k == KIND_PARAM && v == TALKBACK_KIND)
+}
 /// A speaker's announcement lapses after this long without a refresh.
 pub const SPEAKER_TTL_MS: i64 = crate::service::PRESENCE_TTL_MS;
 /// The talkback sample rate: 48 kHz mono.
@@ -188,6 +200,7 @@ mod tests {
         let (a, b) = (u(2), u(3));
         assert_eq!(stream_id(&p, &a), stream_id(&p, &a));
         assert_ne!(stream_id(&p, &a), stream_id(&p, &b));
+        assert!(is_talkback(&[("sample_rate".into(), "48000".into()), talkback_param()]) && !is_talkback(&[]));
         assert!(stream_id(&p, &a).starts_with("talk-proj1-"));
     }
 }
