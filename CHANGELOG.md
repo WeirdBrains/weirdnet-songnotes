@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
 ### Added
 
 - `talk` (C6): the talkback policy. `TalkRoom` (the host's room per project: voices announced with their stream and whether the mic is open, mutes for one person or everyone but the host, a kick that removes and mutes, stale voices dropped), `TalkState` (`may_send`, `forced_mute`, `audible`), `stream_id` (stable per person) and `TALKBACK_KIND`, `talkback_param` and `is_talkback`: the stream parameter that marks talkback so a recorder asks for `mic.record` instead of `stream.record`.
