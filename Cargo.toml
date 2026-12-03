@@ -1,6 +1,6 @@
 [package]
 name = "weirdnet-songnotes"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.99"
 description = "SongNotes collaboration: the roles, permissions, links and consent requests for a SongNotes session, built on weirdnet-collab."

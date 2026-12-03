@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
 ### Added
 
 - Consent and permissions in the protocol: `Can` (a decision with its reasons; with `act`, a once-only consent is used up; a "needs consent" answer queues the question for the owner), `Grant`, `Revoke` and `Decline`, with `client::can`, `grant`, `revoke` and `decline`.
