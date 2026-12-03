@@ -2,7 +2,7 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
-## 2026-12-03: 0.9.0 released (talkback policy, C6)
+## 2026-12-03 - Released 0.9.0: talkback policy (C6)
 
 - Released `weirdnet-songnotes` 0.9.0 (tag v0.9.0) after green CI on 0cd0b6b. On [crates.io](https://crates.io/crates/weirdnet-songnotes/0.9.0); docs at [docs.rs](https://docs.rs/weirdnet-songnotes/0.9.0/weirdnet_songnotes/).
 - The release run was interrupted after the tag push and before the upload; I finished it with `scripts/weirdnet-release/run crates --tag v0.9.0 --yes`.
