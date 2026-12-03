@@ -2,6 +2,14 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-03 - Released 0.6.0: live sessions for stage apps
+
+**What changed:** a `live` module and the `/songnotes/live` protocol. One host holds the state and members pull it every 0.5 s, which also gives presence (app and addresses). Members are read-only: proposals are refused (`not-allowed`, or `read-only` for an Editor until co-editing ships). The host keeps a standby handover to the first online member by join time and sends them the project. That member takes over after 6 s without the host; the others follow the standby to the new host. A host that leaves sends `TakeOver` and answers `Moved`. A kick or ban ends the member's session on its next pull. `Live` has no I/O; `live::service` puts it on weirdnet-service. `Session` gains `kick`, `ban`, `hand_over`, `accept_handover`. Needs weirdnet-collab 0.3, which is why this is 0.6. Three new tests (28 in all): two in memory, one on loopback.
+
+**Why:** the drum machine's P6b (join a session read-only, host handover, kick).
+
+**Release:** tag v0.6.0, published on crates.io after green CI on 9c8a84c. The first CI run on 5386697 failed on a broken doc link, fixed in 9c8a84c before the release.
+
 ## 2026-12-03 - Released 0.5.0: project chat, and consent audited as the owner's
 
 **What changed:** the protocol gains `Say`, `React`, `Unsay` and `Chat`, built on weirdnet-collab 0.2's chat log, with a client call for each. `chat_perms` maps the chat permissions; listeners read only. `mentions_in` resolves `@word` to the one person whose id starts or ends with it. `Grant` and `Revoke` now carry the owner-signed audit entry, and `client::grant` and `revoke` take it, which is why this is 0.5. One new test (25 in all).
