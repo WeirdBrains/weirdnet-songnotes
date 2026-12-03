@@ -2,6 +2,11 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-03 - Released 0.10.0: the session transport (S4)
+
+- Released `weirdnet-songnotes` 0.10.0 (tag v0.10.0) after green CI on 4b71605 (Linux, macOS, Windows). On [crates.io](https://crates.io/crates/weirdnet-songnotes/0.10.0); docs at [docs.rs](https://docs.rs/weirdnet-songnotes/0.10.0/weirdnet_songnotes/).
+- A new permission is in the catalog and a new module, which is why this is 0.10.
+
 ## 2026-12-03 - The session clock and transport (S4)
 
 - What changed: the `transport` module, `perm::TRANSPORT_CONTROL` (Host and Editor), and the `metronome` example.
