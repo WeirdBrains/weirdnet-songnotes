@@ -368,6 +368,19 @@ impl Stage {
     }
 }
 
+impl Stage {
+    /// The stage of `app` for `project` rebuilt from the newest valid certificate stored in
+    /// `path`, for a stage app started while the collab app is closed (who you are and who
+    /// hosts come from the certificate). `None` when there is none.
+    pub fn restore(app: &str, project: &ProjectId, path: &Path, now: i64) -> Option<Stage> {
+        let saved: Saved = std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let c = saved.certs.into_iter().filter(|c| &c.project == project && c.verify() && c.expires_ms > now).max_by_key(|c| c.issued_ms)?;
+        let mut s = Stage::new(app, c.user.clone(), project.clone(), c.host.clone());
+        s.apply_cert(c, now).ok()?;
+        Some(s)
+    }
+}
+
 /// The default file a stage app keeps its certificates in: `songnotes/<app>/stage.json` under
 /// the data folder (`$XDG_DATA_HOME`, else `~/.local/share`).
 pub fn default_store(app: &str) -> Option<PathBuf> {
@@ -442,6 +455,9 @@ mod tests {
         let mut again = Stage::new("drummachine", me.clone(), ProjectId::new("p1"), h.clone());
         assert_eq!(again.load(&path, later), Ok(true));
         assert_eq!(again.source(later), Source::Stored);
+        let restored = Stage::restore("drummachine", &ProjectId::new("p1"), &path, later).expect("restored from the file");
+        assert_eq!((restored.host(), restored.source(later)), (&h, Source::Stored));
+        assert!(Stage::restore("drummachine", &ProjectId::new("p2"), &path, later).is_none());
         // and when it expires, everything is locked
         assert_eq!(again.source(62_001), Source::None);
         assert!(!again.gate(crate::perm::PROJECT_EDIT, 62_001, name).allowed());
