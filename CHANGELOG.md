@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Session::resume` picks up a saved project (or a member's copy) with this node's key, and `Session::into_project` hands the project back to save it.
+
+### Changed
+
+- Needs weirdnet-collab 0.1.1, whose invite ids are 128 bits from the OS random source, so join links cannot be guessed.
+
 ## [0.1.2] - 2026-12-02
 
 Fixed the crate categories so the crate can be published; 0.1.0 and 0.1.1 were tagged but never reached crates.io.

@@ -84,6 +84,18 @@ impl Session {
         Session::host(id, me, now)
     }
 
+    /// Pick up a session saved earlier, or a copy of one this node joined. `me` is this node's
+    /// key: the host's key on the host, a member's own key on theirs. The project keeps its own
+    /// role table, so a project saved by an older build keeps the roles it had.
+    pub fn resume(project: Project, me: Keypair) -> Session {
+        Session { project, me }
+    }
+
+    /// The project, to save it; [`Session::resume`] picks it up again.
+    pub fn into_project(self) -> Project {
+        self.project
+    }
+
     /// The project.
     pub fn project(&self) -> &Project {
         &self.project

@@ -311,3 +311,28 @@ fn explain_shows_the_chain() {
     assert_eq!(e.decision, Decision::Denied);
     assert_eq!(e.chain, [Step::RoleDefault { role: RoleId::new(LISTENER), granted: false }, Step::DefaultDeny]);
 }
+
+#[test]
+fn a_saved_session_resumes_with_members_links_and_pending_people() {
+    let host = kp();
+    let mut s = Session::host("jam", host.clone(), T).unwrap();
+    let link = s.quick_link(T).unwrap();
+    let (g, w) = (kp(), kp());
+    s.join(&link, &uid(&g), T + 1).unwrap();
+    s.approve(&uid(&g), T + 2).unwrap();
+    s.join(&link, &uid(&w), T + 3).unwrap();
+
+    let saved = serde_json::to_string(&s.into_project()).unwrap();
+    let mut back = Session::resume(serde_json::from_str(&saved).unwrap(), host.clone());
+    assert_eq!(back.me(), uid(&host));
+    assert!(back.can(&uid(&g), SESSION_JOIN, T + 4), "members survive");
+    assert_eq!(back.pending(), vec![uid(&w)], "so do people waiting");
+    back.approve(&uid(&w), T + 5).unwrap();
+    let again = back.quick_link(T + 6).unwrap();
+    assert_ne!(again.invite, link.invite);
+    assert_eq!(back.join(&link, &uid(&kp()), T + 7).unwrap(), Joined::Pending, "the old link still works");
+
+    let guest_view = Session::resume(back.project().clone(), g.clone());
+    assert_eq!(guest_view.me(), uid(&g));
+    assert!(!guest_view.can(&uid(&g), SESSION_INVITE, T + 8), "a viewer copy grants nothing extra");
+}

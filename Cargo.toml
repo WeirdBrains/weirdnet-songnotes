@@ -21,7 +21,10 @@ dbg_macro = "deny"
 todo = "deny"
 
 [dependencies]
-weirdnet-collab = "0.1"
+weirdnet-collab = "0.1.1"
 weirdnet-contacts = "0.1"
 weirdnet-net = "0.8.2"
 thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"
