@@ -6,7 +6,7 @@
 //!
 //! [`Live`] is the state machine with no I/O: the host answers [`LiveReq`]s with
 //! [`Live::handle`], and a member asks [`Live::next_call`] what to send and gives the answer to
-//! [`Live::on_answer`]. [`service`] and [`client`] put it on `/songnotes/live` over
+//! [`Live::on_answer`]. [`service`] serves it and calls it on `/songnotes/live` over
 //! weirdnet-service; tests can wire nodes together in memory instead.
 use crate::link::JoinLink;
 use crate::perm::PROJECT_EDIT;
