@@ -223,6 +223,34 @@ pub enum Req {
         /// The project.
         project: ProjectId,
     },
+    /// The talkback room (C6). Needs `mic.listen` or `mic.talk`.
+    Talk {
+        /// The project.
+        project: ProjectId,
+    },
+    /// "My voice is here": announce or refresh the caller's talkback stream and whether their
+    /// mic is open. Needs `mic.talk`; refresh within [`crate::talk::SPEAKER_TTL_MS`].
+    Mic {
+        /// The project.
+        project: ProjectId,
+        /// The publishing peer.
+        peer: String,
+        /// Where to dial it.
+        addrs: Vec<String>,
+        /// The stream id ([`crate::talk::stream_id`]).
+        stream: String,
+        /// The mic is open.
+        live: bool,
+    },
+    /// Mute or unmute one person (`user`) or everyone but the host (`None`). Needs `mic.manage`.
+    MuteMic {
+        /// The project.
+        project: ProjectId,
+        /// Who; everyone when `None`.
+        user: Option<UserId>,
+        /// Mute (true) or unmute.
+        muted: bool,
+    },
 }
 
 /// The host's answer to a join or status request.
@@ -262,6 +290,8 @@ pub enum Resp {
     Chat(ChatPage),
     /// To `Cert`.
     Cert(Box<crate::stage::Cert>),
+    /// To `Talk`, `Mic` and `MuteMic`.
+    Talk(Box<crate::talk::TalkState>),
 }
 
 /// One audit entry as a line of text; `name` turns an id into how the reader knows them.

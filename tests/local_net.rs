@@ -1,5 +1,5 @@
 //! The local control channel over loopback: a stage app in the registry gets the collab app's
-//! view and certificate, opens a panel and pushes its status; a peer not in the registry is
+//! view and certificate, opens a panel, pushes its status and asks whether someone talks; a peer not in the registry is
 //! refused.
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -46,6 +46,7 @@ fn node(serve: Option<Serve>) -> N {
                         Resp::View(Box::new(LocalView { me, view, cert }))
                     }
                     Req::View { .. } => Resp::Refused("unknown-project".into()),
+                    Req::Talking { project } => Resp::Talking(project == "p1"),
                     _ => Resp::Done,
                 }
             }
@@ -131,8 +132,10 @@ async fn a_registered_stage_app_gets_the_view_and_a_stranger_is_refused() {
     }
     assert_eq!(local::open_in(&stage_app.client, &ce, "weirdnet-songnotes://collab/p1/people").await.unwrap(), Resp::Done);
     assert_eq!(local::push_status(&stage_app.client, &ce, "drummachine", "p1", "viewer").await.unwrap(), Resp::Done);
+    assert!(local::talking(&stage_app.client, &ce, "p1").await.unwrap(), "someone talks in p1");
+    assert!(!local::talking(&stage_app.client, &ce, "p2").await.unwrap());
     let n = seen.lock().unwrap().len();
-    assert_eq!(n, 4);
+    assert_eq!(n, 6);
 
     // not in the registry: refused before the handler runs
     match local::open_in(&stranger.client, &ce, "weirdnet-songnotes://collab/p1/people").await {

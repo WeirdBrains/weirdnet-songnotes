@@ -172,6 +172,12 @@ pub enum Req {
         /// The line.
         line: String,
     },
+    /// "Is someone talking?" in `project`: whether talkback is audible on this machine now, for
+    /// ducking the music. A stage app may poll it every few hundred ms.
+    Talking {
+        /// The project.
+        project: String,
+    },
 }
 
 /// An answer.
@@ -183,6 +189,8 @@ pub enum Resp {
     Refused(String),
     /// The answer to [`Req::View`].
     View(Box<LocalView>),
+    /// The answer to [`Req::Talking`].
+    Talking(bool),
 }
 
 /// The answer to [`Req::View`]: who this machine's user is, the host's fresh view and a
@@ -227,6 +235,7 @@ where
             Req::Open { .. } => "local.open",
             Req::View { .. } => "local.view",
             Req::Status { .. } => "local.status",
+            Req::Talking { .. } => "local.talking",
         })
     }
 
@@ -262,7 +271,17 @@ pub async fn view_from(
     match s.call(&Req::View { project: project.into(), app: app.into(), activity }).await? {
         Resp::View(v) => Ok(*v),
         Resp::Refused(why) => Err(ServiceError::Refused { reason: why }),
-        Resp::Done => Err(ServiceError::Refused { reason: "unexpected".into() }),
+        Resp::Done | Resp::Talking(_) => Err(ServiceError::Refused { reason: "unexpected".into() }),
+    }
+}
+
+/// Asks the collab app at `entry` whether talkback is audible now in `project` (for ducking).
+pub async fn talking(client: &weirdnet_service::Client, entry: &Entry, project: &str) -> Result<bool, ServiceError> {
+    let s = client.session::<Req, Resp>(&entry.peer, &protocol()).await?;
+    match s.call(&Req::Talking { project: project.into() }).await? {
+        Resp::Talking(on) => Ok(on),
+        Resp::Refused(why) => Err(ServiceError::Refused { reason: why }),
+        _ => Err(ServiceError::Refused { reason: "unexpected".into() }),
     }
 }
 
