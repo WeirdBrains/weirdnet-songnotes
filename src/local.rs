@@ -235,10 +235,12 @@ mod tests {
         fs::write(d.join("dm.json"), format!(r#"{{"instance":"dm-1","role":"Instance","pid":{},"peer":"p2","addrs":[],"project":null,"output":"Device","ports":[],"output_latency":0,"sample_rate":48000,"since_ms":2}}"#, std::process::id())).unwrap();
         let gone = Entry { instance: "old".into(), pid: u32::MAX - 1, peer: "p3".into(), ..e.clone() };
         let _g3 = r.register(&gone).unwrap();
-        let all = r.list();
-        assert_eq!(all.len(), 2);
-        assert_eq!(r.of_app(COLLAB_APP), vec![e]);
-        assert!(r.trusts("p1") && r.trusts("p2") && !r.trusts("p3"));
+        // ended processes are only detected where /proc exists (Linux, Android)
+        let checks = Path::new("/proc/self").exists();
+        assert_eq!(r.list().len(), if checks { 2 } else { 3 });
+        assert!(r.of_app(COLLAB_APP).contains(&e));
+        assert!(r.trusts("p1") && r.trusts("p2") && (checks != r.trusts("p3")));
+        drop(_g3);
         drop(g);
         assert!(r.of_app(COLLAB_APP).is_empty());
         let _ = fs::remove_dir_all(&d);
