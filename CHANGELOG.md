@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `JoinLink` can name the host (`host`, `with_host`) and carry dial hints (`addrs`, `with_addrs`); the token gains up to two more dot-separated parts, and two-part tokens from 0.1 still parse. The struct is now `#[non_exhaustive]`: build it with `JoinLink::new`. Breaking, hence 0.2.
+- `Session::share_link` and `Session::quick_link` name this node as the host.
+
 ## [0.1.3] - 2026-12-02
 
 ### Added

@@ -111,11 +111,12 @@ impl Session {
         UserId::of_keypair(&self.me)
     }
 
-    /// A link for `role` that works for `ttl_ms` and, if given, `max_uses` people.
+    /// A link for `role` that works for `ttl_ms` and, if given, `max_uses` people. It names this
+    /// node as the host; add dial hints with [`JoinLink::with_addrs`].
     pub fn share_link(&mut self, role: &str, ttl_ms: i64, max_uses: Option<u32>, approval: Approval, now: i64) -> Result<JoinLink, SessionError> {
         let spec = InviteSpec { role: RoleId::new(role), to: None, expires_ms: now + ttl_ms, max_uses, approval };
         let inv = self.project.create_invite(&self.me, spec, now)?;
-        Ok(JoinLink::new(self.project.id().clone(), inv.id))
+        Ok(JoinLink::new(self.project.id().clone(), inv.id).with_host(self.me()))
     }
 
     /// The standalone default: a Viewer link for a day, the host approves each person.

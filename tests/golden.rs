@@ -336,3 +336,33 @@ fn a_saved_session_resumes_with_members_links_and_pending_people() {
     assert_eq!(guest_view.me(), uid(&g));
     assert!(!guest_view.can(&uid(&g), SESSION_INVITE, T + 8), "a viewer copy grants nothing extra");
 }
+
+#[test]
+fn a_join_link_can_name_the_host_and_dial_hints() {
+    let host = uid(&kp());
+    let base = JoinLink::new(ProjectId::new("summer beat"), weirdnet_collab::RecordId::new("i0123"));
+    let named = base.clone().with_host(host.clone());
+    let hinted = named.clone().with_addrs(["/ip4/127.0.0.1/tcp/4001".to_string(), "/dns4/x.example/udp/1/quic-v1".to_string()]);
+    let no_host = base.clone().with_addrs(["/ip4/10.0.0.1/tcp/1".to_string()]);
+    for l in [&base, &named, &hinted, &no_host] {
+        assert_eq!(l.to_string().parse::<JoinLink>().unwrap(), *l, "{l}");
+    }
+    assert_eq!(hinted.to_string().parse::<JoinLink>().unwrap().host, Some(host));
+    // a 0.1 link has two parts and still parses
+    assert_eq!("weirdnet-songnotes://join/summer%20beat.i0123".parse::<JoinLink>().unwrap(), base);
+    for bad in [
+        "weirdnet-songnotes://join/p.i.",
+        "weirdnet-songnotes://join/p.i.not-a-peer",
+        "weirdnet-songnotes://join/p.i..",
+        "weirdnet-songnotes://join/p.i.x.y.z",
+    ] {
+        assert!(bad.parse::<JoinLink>().is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn a_shared_link_names_its_host() {
+    let host = kp();
+    let mut s = Session::host("p", host.clone(), T).unwrap();
+    assert_eq!(s.quick_link(T).unwrap().host, Some(uid(&host)));
+}

@@ -1,10 +1,12 @@
 //! The two SongNotes links: join a session, and open a panel of a project.
 //!
-//! * `weirdnet-songnotes://join/<token>`: the token names the project and the invite.
+//! * `weirdnet-songnotes://join/<token>`: the token names the project and the invite, and may
+//!   name the host and addresses to dial.
 //! * `weirdnet-songnotes://collab/<project>/<panel>`: open a project's panel (the panel is optional).
 use std::fmt;
 use std::str::FromStr;
 use weirdnet_collab::{ProjectId, RecordId};
+use weirdnet_contacts::UserId;
 
 const SCHEME: &str = "weirdnet-songnotes://";
 
@@ -59,33 +61,76 @@ fn rest(s: &str) -> Result<&str, LinkError> {
     s.strip_prefix(SCHEME).ok_or(LinkError::Scheme)
 }
 
-/// A link that joins a session.
+/// A link that joins a session. It names the project and the invite, and may name the host
+/// to ask and addresses to try first; without a host the app has to know who hosts the project.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct JoinLink {
     /// The project.
     pub project: ProjectId,
     /// The invite to redeem.
     pub invite: RecordId,
+    /// The host to ask, if the link names one.
+    pub host: Option<UserId>,
+    /// Addresses (multiaddrs) to try first when dialling the host. They reveal where the host
+    /// can be reached, so an app adds them only when the user shares the link directly.
+    pub addrs: Vec<String>,
 }
 
 impl JoinLink {
-    /// A link for `invite` of `project`.
+    /// A link for `invite` of `project`, with no host and no addresses.
     pub fn new(project: ProjectId, invite: RecordId) -> Self {
-        JoinLink { project, invite }
+        JoinLink { project, invite, host: None, addrs: Vec::new() }
     }
 
-    /// The opaque token in the link: the encoded project, a dot, the encoded invite.
+    /// The same link naming `host`.
+    pub fn with_host(mut self, host: UserId) -> Self {
+        self.host = Some(host);
+        self
+    }
+
+    /// The same link with dial hints.
+    pub fn with_addrs(mut self, addrs: impl IntoIterator<Item = String>) -> Self {
+        self.addrs = addrs.into_iter().collect();
+        self
+    }
+
+    /// The opaque token in the link: the encoded project and invite, then the host and the
+    /// addresses if present, separated by dots (addresses by `~`).
     pub fn token(&self) -> String {
-        format!("{}.{}", encode(self.project.as_str()), encode(self.invite.as_str()))
+        let mut t = format!("{}.{}", encode(self.project.as_str()), encode(self.invite.as_str()));
+        if self.host.is_some() || !self.addrs.is_empty() {
+            t.push('.');
+            if let Some(h) = &self.host {
+                t.push_str(&encode(h.as_str()));
+            }
+        }
+        if !self.addrs.is_empty() {
+            t.push('.');
+            t.push_str(&self.addrs.iter().map(|a| encode(a)).collect::<Vec<_>>().join("~"));
+        }
+        t
     }
 
-    /// Parse a bare token.
+    /// Parse a bare token. Two-part tokens from 0.1 links still parse.
     pub fn from_token(token: &str) -> Result<Self, LinkError> {
-        let (p, i) = token.split_once('.').ok_or(LinkError::Malformed)?;
-        if p.is_empty() || i.is_empty() || i.contains('.') {
+        let parts: Vec<&str> = token.split('.').collect();
+        if !(2..=4).contains(&parts.len()) || parts[0].is_empty() || parts[1].is_empty() {
             return Err(LinkError::Malformed);
         }
-        Ok(JoinLink { project: ProjectId::new(&decode(p)?), invite: RecordId::new(&decode(i)?) })
+        let mut l = JoinLink::new(ProjectId::new(decode(parts[0])?), RecordId::new(decode(parts[1])?));
+        if let Some(h) = parts.get(2).filter(|h| !h.is_empty()) {
+            l.host = Some(UserId::parse(&decode(h)?).map_err(|_| LinkError::Malformed)?);
+        } else if parts.len() == 3 {
+            return Err(LinkError::Malformed);
+        }
+        if let Some(a) = parts.get(3) {
+            l.addrs = a.split('~').map(decode).collect::<Result<Vec<_>, _>>()?;
+            if l.addrs.iter().any(|a| a.is_empty()) {
+                return Err(LinkError::Malformed);
+            }
+        }
+        Ok(l)
     }
 }
 
