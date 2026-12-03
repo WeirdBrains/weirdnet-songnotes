@@ -34,7 +34,7 @@ pub enum Joined {
 }
 
 /// A question to an audio owner: may this person record or connect to your audio?
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ConsentRequest {
     /// The project.
     pub project: ProjectId,

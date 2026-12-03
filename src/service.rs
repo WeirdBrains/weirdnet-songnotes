@@ -6,9 +6,14 @@
 //! A live app re-reads its standing every [`RE_AUTH_MS`], so a role change or a kick reaches it
 //! within that interval. Presence is reported every [`PRESENCE_REFRESH_MS`] and is gone
 //! [`PRESENCE_TTL_MS`] after the last report.
+use crate::session::ConsentRequest;
 use serde::{Deserialize, Serialize};
-use weirdnet_collab::{AuditEntry, AuditKind, ProjectId, RoleId};
+use weirdnet_collab::{
+    AuditEntry, AuditKind, ConsentGrant, Decision, Duration, Effect, Explained, GrantStreams, ProjectId, Revocation, RoleId, SignError, Step,
+    StreamId,
+};
 use weirdnet_contacts::UserId;
+use weirdnet_net::Keypair;
 use weirdnet_service::ProtocolId;
 
 /// The protocol id.
@@ -87,6 +92,15 @@ pub struct ProjectView {
     pub people: Vec<Person>,
     /// The audit entries the caller is part of (all of them for the host), oldest first.
     pub audit: Vec<AuditEntry>,
+    /// Consent questions waiting for the caller (as the audio's owner).
+    #[serde(default)]
+    pub consent_requests: Vec<ConsentRequest>,
+    /// Live consent grants the caller gave or holds.
+    #[serde(default)]
+    pub grants: Vec<ConsentGrant>,
+    /// The caller's own rights, one decision per permission in the catalog, with the reasons.
+    #[serde(default)]
+    pub rights: Vec<Explained>,
     /// The host's clock when the view was made.
     pub at_ms: i64,
 }
@@ -95,6 +109,11 @@ impl ProjectView {
     /// One person.
     pub fn person(&self, user: &UserId) -> Option<&Person> {
         self.people.iter().find(|p| &p.user == user)
+    }
+
+    /// The caller's decision for `permission`, if the view has it.
+    pub fn right(&self, permission: &str) -> Option<&Explained> {
+        self.rights.iter().find(|e| e.permission.as_str() == permission)
     }
 
     /// Whether every audit entry's signature holds.
@@ -130,6 +149,36 @@ pub enum Req {
         /// Active or idle.
         activity: Activity,
     },
+    /// May I do `permission` (to `owner`'s audio, optionally one stream)? With `act`, the caller
+    /// is about to do it, so a once-only consent is used up. A "needs consent" answer puts the
+    /// question in the owner's queue. Members only.
+    Can {
+        /// The project.
+        project: ProjectId,
+        /// The permission.
+        permission: String,
+        /// Whose audio, for gated permissions.
+        owner: Option<UserId>,
+        /// Which stream.
+        stream: Option<String>,
+        /// About to do it now.
+        act: bool,
+    },
+    /// A consent the caller (the owner) signed.
+    Grant {
+        /// The grant.
+        grant: ConsentGrant,
+    },
+    /// The caller (the owner) takes a consent back.
+    Revoke {
+        /// The signed revocation.
+        revocation: Revocation,
+    },
+    /// The caller (the owner) says no to a consent question.
+    Decline {
+        /// The question.
+        request: ConsentRequest,
+    },
 }
 
 /// The host's answer to a join or status request.
@@ -152,6 +201,8 @@ pub enum Resp {
     View(Box<ProjectView>),
     /// To `Here`.
     Noted,
+    /// To `Can`.
+    Decision(Box<Explained>),
 }
 
 /// One audit entry as a line of text; `name` turns an id into how the reader knows them.
@@ -179,6 +230,72 @@ pub fn audit_line(e: &AuditEntry, name: impl Fn(&UserId) -> String) -> String {
         AuditKind::ConsentGranted { owner, grantee, permission, .. } => format!("{} let {} {permission}", name(owner), name(grantee)),
         AuditKind::ConsentRevoked { .. } => format!("{by} took back a consent"),
         AuditKind::SessionOpen { open } => format!("{by} {} the session", if *open { "opened" } else { "closed" }),
+    }
+}
+
+/// The owner answers a consent question with yes: a grant signed with `owner`, once or always,
+/// for the stream the question named or (with `all_streams`, or when it named none) all of the
+/// owner's streams in the project. The id is 128 bits from the OS random source.
+pub fn sign_grant(owner: &Keypair, req: &ConsentRequest, how: Duration, all_streams: bool, now: i64) -> Result<ConsentGrant, SignError> {
+    let mut b = [0u8; 16];
+    getrandom::fill(&mut b).expect("the OS random source failed");
+    let id: String = std::iter::once('g').chain(b.iter().flat_map(|x| format!("{x:02x}").chars().collect::<Vec<_>>())).collect();
+    let streams = match (&req.stream, all_streams) {
+        (Some(s), false) => GrantStreams::Only(vec![s.clone()]),
+        _ => GrantStreams::All,
+    };
+    ConsentGrant::sign(owner, &id, &req.requester, &req.project, req.permission.as_str(), streams, how, now)
+}
+
+/// The owner takes a grant back.
+pub fn sign_revocation(owner: &Keypair, grant: &ConsentGrant, now: i64) -> Result<Revocation, SignError> {
+    Revocation::sign(owner, &grant.id, now)
+}
+
+/// A decision in a few words: "allowed", "denied" or "needs NAME's consent".
+pub fn decision_word(d: &Decision, name: impl Fn(&UserId) -> String) -> String {
+    match d {
+        Decision::Allowed => "allowed".into(),
+        Decision::Denied => "denied".into(),
+        Decision::NeedsConsent { owner } => format!("needs {}'s consent", name(owner)),
+    }
+}
+
+/// The reasons behind a decision, one line per step, for a "Why?" panel. The step that decided
+/// names its rule, who set it and when.
+pub fn why_lines(e: &Explained, name: impl Fn(&UserId) -> String) -> Vec<String> {
+    let eff = |x: &Effect| if matches!(x, Effect::Allow) { "allows" } else { "denies" };
+    e.chain
+        .iter()
+        .map(|s| match s {
+            Step::Banned => "banned from the project".into(),
+            Step::NotMember => "not a member".into(),
+            Step::SessionClosed => "the session is closed".into(),
+            Step::MemberRule { rule, effect, set_by, .. } => {
+                format!("a rule for this person {} it (rule {rule}, set by {})", eff(effect), name(set_by))
+            }
+            Step::RoleRule { role, rule, effect, set_by, .. } => {
+                format!("a rule for every {role} {} it (rule {rule}, set by {})", eff(effect), name(set_by))
+            }
+            Step::ExpiredRule { rule } => format!("rule {rule} has expired and was ignored"),
+            Step::RoleDefault { role, granted } => format!("the {role} role {} it by default", if *granted { "has" } else { "does not have" }),
+            Step::OwnAudio => "it is your own audio".into(),
+            Step::Consent { owner, duration, .. } => {
+                format!("{} said yes{}", name(owner), if matches!(duration, Duration::Once) { " once" } else { ", always" })
+            }
+            Step::ConsentMissing { owner } => format!("{} has not said yes", name(owner)),
+            Step::NoOwnerNamed => "no audio owner was named".into(),
+            Step::LocalGate { name: g } => format!("turned on locally ({g})"),
+            Step::DefaultDeny => "nothing allows it".into(),
+        })
+        .collect()
+}
+
+/// The streams a grant covers, in words.
+pub fn streams_word(g: &ConsentGrant) -> String {
+    match &g.streams {
+        GrantStreams::All => "all streams".into(),
+        GrantStreams::Only(v) => v.iter().map(StreamId::to_string).collect::<Vec<_>>().join(", "),
     }
 }
 
@@ -224,6 +341,47 @@ pub mod client {
     /// Report that you are in `app`. Call every [`PRESENCE_REFRESH_MS`].
     pub async fn here(s: &Session<Req, Resp>, project: &ProjectId, app: &str, activity: Activity) -> Result<(), ServiceError> {
         match s.call(&Req::Here { project: project.clone(), app: app.into(), activity }).await? {
+            Resp::Noted => Ok(()),
+            _ => Err(bad("noted")),
+        }
+    }
+    /// May you do `permission` (to `owner`'s audio, one `stream`)? With `act`, you are about to,
+    /// and a once-only consent is used up. Check this before acting; the answer names its reasons.
+    pub async fn can(
+        s: &Session<Req, Resp>,
+        project: &ProjectId,
+        permission: &str,
+        owner: Option<&UserId>,
+        stream: Option<&str>,
+        act: bool,
+    ) -> Result<Explained, ServiceError> {
+        let req =
+            Req::Can { project: project.clone(), permission: permission.into(), owner: owner.cloned(), stream: stream.map(str::to_string), act };
+        match s.call(&req).await? {
+            Resp::Decision(e) => Ok(*e),
+            _ => Err(bad("a decision")),
+        }
+    }
+
+    /// Hand the host a consent you signed (see [`sign_grant`]).
+    pub async fn grant(s: &Session<Req, Resp>, grant: ConsentGrant) -> Result<(), ServiceError> {
+        match s.call(&Req::Grant { grant }).await? {
+            Resp::Noted => Ok(()),
+            _ => Err(bad("noted")),
+        }
+    }
+
+    /// Take a consent back (see [`sign_revocation`]).
+    pub async fn revoke(s: &Session<Req, Resp>, revocation: Revocation) -> Result<(), ServiceError> {
+        match s.call(&Req::Revoke { revocation }).await? {
+            Resp::Noted => Ok(()),
+            _ => Err(bad("noted")),
+        }
+    }
+
+    /// Say no to a consent question.
+    pub async fn decline(s: &Session<Req, Resp>, request: ConsentRequest) -> Result<(), ServiceError> {
+        match s.call(&Req::Decline { request }).await? {
             Resp::Noted => Ok(()),
             _ => Err(bad("noted")),
         }

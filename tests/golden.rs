@@ -396,6 +396,9 @@ fn the_protocol_and_the_audit_lines() {
         }],
         audit: s.project().audit_for(&uid(&host)).into_iter().cloned().collect(),
         at_ms: T,
+        consent_requests: vec![],
+        grants: vec![],
+        rights: vec![],
     };
     assert!(view.audit_verifies());
     assert_eq!(view.person(&uid(&host)).unwrap().apps[0].app, "collab");
@@ -403,4 +406,48 @@ fn the_protocol_and_the_audit_lines() {
     let mut forged = view.clone();
     forged.audit[1].at_ms += 1;
     assert!(!forged.audit_verifies(), "a changed entry fails its signature");
+}
+
+#[test]
+fn an_owner_signs_a_grant_on_their_own_node_and_takes_it_back() {
+    use weirdnet_songnotes::service::*;
+    let host = kp();
+    let mut s = Session::host("jam", host.clone(), T).unwrap();
+    let (owner, eng) = (kp(), kp());
+    for (k, role) in [(&owner, EDITOR), (&eng, ENGINEER)] {
+        let l = s.share_link(role, 60_000, None, Approval::Auto, T).unwrap();
+        s.join(&l, &uid(k), T + 1).unwrap();
+    }
+    let req = s.consent_request(&uid(&eng), STREAM_RECORD, &uid(&owner), Some("guitar"), T + 2).expect("recording needs the owner");
+    let name = |u: &UserId| if *u == uid(&owner) { "Ana".to_string() } else { "Ben".to_string() };
+    let before = s.can_audio(&uid(&eng), STREAM_RECORD, &uid(&owner), Some("guitar"), T + 2);
+    assert_eq!(decision_word(&before.decision, name), "needs Ana's consent");
+    assert!(why_lines(&before, name).iter().any(|l| l == "Ana has not said yes"), "{:?}", why_lines(&before, name));
+
+    // signed on the owner's node, with no project there, and taken in by the host
+    let g = sign_grant(&owner, &req, Duration::Always, false, T + 3).unwrap();
+    assert!(g.id.as_str().starts_with('g') && g.id.as_str().len() == 33);
+    assert_eq!(streams_word(&g), "guitar");
+    s.project_mut().accept_consent(g.clone()).unwrap();
+    let after = s.can_audio(&uid(&eng), STREAM_RECORD, &uid(&owner), Some("guitar"), T + 4);
+    assert_eq!(decision_word(&after.decision, name), "allowed");
+    assert!(why_lines(&after, name).iter().any(|l| l == "Ana said yes, always"));
+    assert!(!s.can_audio(&uid(&eng), STREAM_RECORD, &uid(&owner), Some("vocals"), T + 4).allowed(), "only the named stream");
+
+    let r = sign_revocation(&owner, &g, T + 5).unwrap();
+    s.project_mut().accept_revocation(r).unwrap();
+    assert!(!s.can_audio(&uid(&eng), STREAM_RECORD, &uid(&owner), Some("guitar"), T + 6).allowed(), "taken back");
+
+    // someone else cannot revoke it
+    let g2 = sign_grant(&owner, &req, Duration::Always, true, T + 7).unwrap();
+    assert_eq!(streams_word(&g2), "all streams");
+    s.project_mut().accept_consent(g2.clone()).unwrap();
+    assert!(s.project_mut().accept_revocation(sign_revocation(&eng, &g2, T + 8).unwrap()).is_err());
+
+    // a member override and the line that names it
+    s.project_mut().set_rule(&host, weirdnet_collab::Subject::Member(uid(&eng)), CHAT_WRITE, weirdnet_collab::Effect::Deny, None, T + 9).unwrap();
+    let e = s.explain(&uid(&eng), CHAT_WRITE, T + 10);
+    assert_eq!(decision_word(&e.decision, name), "denied");
+    let lines = why_lines(&e, |u| if *u == uid(&host) { "Host".to_string() } else { name(u) });
+    assert!(lines[0].starts_with("a rule for this person denies it (rule ") && lines[0].ends_with("set by Host)"), "{lines:?}");
 }

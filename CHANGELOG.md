@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- Consent and permissions in the protocol: `Can` (a decision with its reasons; with `act`, a once-only consent is used up; a "needs consent" answer queues the question for the owner), `Grant`, `Revoke` and `Decline`, with `client::can`, `grant`, `revoke` and `decline`.
+- `ProjectView` carries the consent questions waiting for the caller, the live grants they gave or hold, and their own rights with reasons (`right`).
+- `sign_grant` and `sign_revocation` let an owner sign on their own node with no copy of the project. Grant ids are 128 random bits.
+- `why_lines`, `decision_word` and `streams_word` for "Why?" panels.
+- `ConsentRequest` is `Serialize` and `Deserialize`.
+
+### Changed
+
+- `ProjectView` has three new fields (`consent_requests`, `grants`, `rights`; default empty on the wire). Building one by hand needs them, hence 0.4.
+
 ## [0.3.0] - 2026-12-02
 
 ### Added
