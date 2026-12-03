@@ -2,6 +2,12 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-02 - Released 0.1.3: resume a session
+
+**What changed:** `Session::resume(project, key)` picks up a saved project, or a member's copy, and `Session::into_project` hands it back to save. The crate now needs weirdnet-collab 0.1.1 (128-bit random invite ids). One new test saves a session with a member, a pending person and a live link, resumes it and checks all three (20 tests in all).
+
+**Release:** tag v0.1.3, published on crates.io after green CI on bdba7be. Additive, so a patch release rather than 0.2.
+
 ## 2026-12-02 - Released 0.1.2
 
 Tag v0.1.2, release commit cba1419, published on crates.io after green CI on f9dc1cf. This is the first version on crates.io (0.1.0 and 0.1.1 are tags only).
