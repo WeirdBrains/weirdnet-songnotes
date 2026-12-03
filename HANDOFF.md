@@ -2,6 +2,14 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-03 - Released 0.7.0: the stage-app component and the local control channel
+
+**What changed:** a `stage` module that the drum machine, the monitor and the controller all use for their collab controls. `Stage` gates each action. With a fresh host view (re-auth every `RE_AUTH_MS`) the view decides. Without one, a host-signed `Cert` stored on disk decides until it expires (24 h). With neither, the action is locked. `Gate::Locked` and `Gate::NeedsConsent` carry the reasons and an Open in Collab deep link. `strip()` and `status_line()` give the thin presence strip. `Cert` can be issued, verified, and saved and loaded owner-only. Editing the stored file breaks the signature. The protocol gains `Req::Cert` / `Resp::Cert` and `client::cert`. A `local` module holds the per-user registry of running SongNotes apps (it also reads the drum machine's instance entries) and the `/songnotes/local` protocol: `Open` a link in the collab app and push a `Status` line. Only peers in the registry are served. Three new tests (31 in all). The protocol gained a request kind, which is why this is 0.7.
+
+**Why:** C5. Stage apps drop their own collaboration controls, and enforcement keeps working with the collab app closed.
+
+**Release:** tag v0.7.0, published on crates.io after green CI on 92a20cb. The first CI run on 3bb32b6 failed on macOS: the registry test assumed `/proc` for detecting ended processes. It was fixed in 92a20cb before the release.
+
 ## 2026-12-03 - Released 0.6.0: live sessions for stage apps
 
 **What changed:** a `live` module and the `/songnotes/live` protocol. One host holds the state and members pull it every 0.5 s, which also gives presence (app and addresses). Members are read-only: proposals are refused (`not-allowed`, or `read-only` for an Editor until co-editing ships). The host keeps a standby handover to the first online member by join time and sends them the project. That member takes over after 6 s without the host; the others follow the standby to the new host. A host that leaves sends `TakeOver` and answers `Moved`. A kick or ban ends the member's session on its next pull. `Live` has no I/O; `live::service` puts it on weirdnet-service. `Session` gains `kick`, `ban`, `hand_over`, `accept_handover`. Needs weirdnet-collab 0.3, which is why this is 0.6. Three new tests (28 in all): two in memory, one on loopback.
