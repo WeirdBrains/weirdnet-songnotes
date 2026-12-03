@@ -4132,11 +4132,13 @@ dependencies = [
 name = "weirdnet-songnotes"
 version = "0.2.0"
 dependencies = [
+ "serde",
  "serde_json",
  "thiserror 2.0.21",
  "weirdnet-collab",
  "weirdnet-contacts",
  "weirdnet-net",
+ "weirdnet-service",
 ]
 
 [[package]]

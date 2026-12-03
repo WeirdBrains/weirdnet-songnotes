@@ -24,6 +24,8 @@ todo = "deny"
 weirdnet-collab = "0.1.1"
 weirdnet-contacts = "0.1"
 weirdnet-net = "0.8.2"
+weirdnet-service = "0.1"
+serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 
 [dev-dependencies]

@@ -366,3 +366,41 @@ fn a_shared_link_names_its_host() {
     let mut s = Session::host("p", host.clone(), T).unwrap();
     assert_eq!(s.quick_link(T).unwrap().host, Some(uid(&host)));
 }
+
+// ---- the protocol ----------------------------------------------------------------------------
+
+#[test]
+fn the_protocol_and_the_audit_lines() {
+    use weirdnet_songnotes::service::*;
+    assert_eq!(protocol().as_str(), "/songnotes/collab/1");
+    let host = kp();
+    let mut s = Session::host("jam", host.clone(), T).unwrap();
+    let g = kp();
+    let link = s.share_link(VIEWER, 60_000, None, Approval::Auto, T).unwrap();
+    s.join(&link, &uid(&g), T + 1).unwrap();
+    s.project_mut().set_role(&host, &uid(&g), &RoleId::new(EDITOR), T + 2).unwrap();
+    s.project_mut().kick(&host, &uid(&g), T + 3).unwrap();
+    let name = |u: &UserId| if *u == uid(&host) { "Ana".to_string() } else { "Ben".to_string() };
+    let lines: Vec<String> = s.project().audit_for(&uid(&host)).iter().map(|e| audit_line(e, name)).collect();
+    assert_eq!(lines, ["Ana made a viewer link", "Ben joined as viewer", "Ana changed Ben from viewer to editor", "Ana removed Ben"]);
+
+    let view = ProjectView {
+        project: s.project().id().clone(),
+        title: "Jam".into(),
+        host: uid(&host),
+        standing: Standing::Member(RoleId::new(HOST)),
+        people: vec![Person {
+            user: uid(&host),
+            role: RoleId::new(HOST),
+            apps: vec![Here { app: "collab".into(), activity: Activity::Active, at_ms: T }],
+        }],
+        audit: s.project().audit_for(&uid(&host)).into_iter().cloned().collect(),
+        at_ms: T,
+    };
+    assert!(view.audit_verifies());
+    assert_eq!(view.person(&uid(&host)).unwrap().apps[0].app, "collab");
+    assert!(view.person(&uid(&g)).is_none());
+    let mut forged = view.clone();
+    forged.audit[1].at_ms += 1;
+    assert!(!forged.audit_verifies(), "a changed entry fails its signature");
+}
