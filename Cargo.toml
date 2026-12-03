@@ -21,7 +21,7 @@ dbg_macro = "deny"
 todo = "deny"
 
 [dependencies]
-weirdnet-collab = "0.1.1"
+weirdnet-collab = "0.2"
 weirdnet-contacts = "0.1"
 weirdnet-net = "0.8.2"
 weirdnet-service = "0.1"

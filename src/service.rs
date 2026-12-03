@@ -9,8 +9,8 @@
 use crate::session::ConsentRequest;
 use serde::{Deserialize, Serialize};
 use weirdnet_collab::{
-    AuditEntry, AuditKind, ConsentGrant, Decision, Duration, Effect, Explained, GrantStreams, ProjectId, Revocation, RoleId, SignError, Step,
-    StreamId,
+    AuditEntry, AuditKind, ChatItem, ChatMessage, ConsentGrant, Decision, Duration, Effect, Explained, GrantStreams, ProjectId, RecordId, Revocation,
+    RoleId, SignError, Step, StreamId,
 };
 use weirdnet_contacts::UserId;
 use weirdnet_net::Keypair;
@@ -168,16 +168,54 @@ pub enum Req {
     Grant {
         /// The grant.
         grant: ConsentGrant,
+        /// The audit entry the owner signed for it ([`AuditEntry::for_grant`]); with it the grant
+        /// shows in the audit as the owner's act.
+        #[serde(default)]
+        entry: Option<AuditEntry>,
     },
     /// The caller (the owner) takes a consent back.
     Revoke {
         /// The signed revocation.
         revocation: Revocation,
+        /// The audit entry the owner signed for it ([`AuditEntry::for_revocation`]).
+        #[serde(default)]
+        entry: Option<AuditEntry>,
     },
     /// The caller (the owner) says no to a consent question.
     Decline {
         /// The question.
         request: ConsentRequest,
+    },
+    /// Post to the project chat. The caller must be the message's author. Needs `chat.write`.
+    Say {
+        /// The signed message ([`ChatMessage::sign`]).
+        message: ChatMessage,
+    },
+    /// Add or take back a reaction. Needs `chat.write`.
+    React {
+        /// The project.
+        project: ProjectId,
+        /// The message.
+        message: RecordId,
+        /// The reaction (an emoji or a short word).
+        reaction: String,
+        /// Add (true) or take back.
+        on: bool,
+    },
+    /// Delete a message: your own, or anyone's with `chat.manage`.
+    Unsay {
+        /// The project.
+        project: ProjectId,
+        /// The message.
+        message: RecordId,
+    },
+    /// What changed in the chat after sequence number `since` (0 for all history). Needs
+    /// `chat.read`.
+    Chat {
+        /// The project.
+        project: ProjectId,
+        /// The last sequence number you saw.
+        since: u64,
     },
 }
 
@@ -192,6 +230,15 @@ pub struct Answer {
     pub standing: Standing,
 }
 
+/// Chat changes after a sequence number.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatPage {
+    /// Changed messages, oldest change first.
+    pub items: Vec<ChatItem>,
+    /// The latest sequence number; pass it as `since` next time.
+    pub seq: u64,
+}
+
 /// A response.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Resp {
@@ -203,6 +250,10 @@ pub enum Resp {
     Noted,
     /// To `Can`.
     Decision(Box<Explained>),
+    /// To `Say`, `React` and `Unsay`: the change's sequence number.
+    Seq(u64),
+    /// To `Chat`.
+    Chat(ChatPage),
 }
 
 /// One audit entry as a line of text; `name` turns an id into how the reader knows them.
@@ -231,6 +282,35 @@ pub fn audit_line(e: &AuditEntry, name: impl Fn(&UserId) -> String) -> String {
         AuditKind::ConsentRevoked { .. } => format!("{by} took back a consent"),
         AuditKind::SessionOpen { open } => format!("{by} {} the session", if *open { "opened" } else { "closed" }),
     }
+}
+
+/// The permissions that govern project chat in SongNotes.
+pub fn chat_perms() -> weirdnet_collab::ChatPerms {
+    use crate::perm::{CHAT_MANAGE, CHAT_READ, CHAT_WRITE};
+    weirdnet_collab::ChatPerms {
+        read: weirdnet_collab::Permission::new(CHAT_READ),
+        write: weirdnet_collab::Permission::new(CHAT_WRITE),
+        manage: weirdnet_collab::Permission::new(CHAT_MANAGE),
+    }
+}
+
+/// The people `text` mentions: each `@word` of at least 4 letters or digits that is the start or
+/// the end of exactly one id in `people`. Each person once, in the order they appear.
+pub fn mentions_in(text: &str, people: &[UserId]) -> Vec<UserId> {
+    let mut out: Vec<UserId> = vec![];
+    for w in text.split('@').skip(1) {
+        let tok: String = w.chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+        if tok.len() < 4 {
+            continue;
+        }
+        let hits: Vec<&UserId> = people.iter().filter(|u| u.as_str().starts_with(&tok) || u.as_str().ends_with(&tok)).collect();
+        if let [u] = hits.as_slice()
+            && !out.contains(u)
+        {
+            out.push((*u).clone());
+        }
+    }
+    out
 }
 
 /// The owner answers a consent question with yes: a grant signed with `owner`, once or always,
@@ -364,16 +444,16 @@ pub mod client {
     }
 
     /// Hand the host a consent you signed (see [`sign_grant`]).
-    pub async fn grant(s: &Session<Req, Resp>, grant: ConsentGrant) -> Result<(), ServiceError> {
-        match s.call(&Req::Grant { grant }).await? {
+    pub async fn grant(s: &Session<Req, Resp>, grant: ConsentGrant, entry: Option<AuditEntry>) -> Result<(), ServiceError> {
+        match s.call(&Req::Grant { grant, entry }).await? {
             Resp::Noted => Ok(()),
             _ => Err(bad("noted")),
         }
     }
 
     /// Take a consent back (see [`sign_revocation`]).
-    pub async fn revoke(s: &Session<Req, Resp>, revocation: Revocation) -> Result<(), ServiceError> {
-        match s.call(&Req::Revoke { revocation }).await? {
+    pub async fn revoke(s: &Session<Req, Resp>, revocation: Revocation, entry: Option<AuditEntry>) -> Result<(), ServiceError> {
+        match s.call(&Req::Revoke { revocation, entry }).await? {
             Resp::Noted => Ok(()),
             _ => Err(bad("noted")),
         }
@@ -384,6 +464,46 @@ pub mod client {
         match s.call(&Req::Decline { request }).await? {
             Resp::Noted => Ok(()),
             _ => Err(bad("noted")),
+        }
+    }
+    /// Post `text` to the project chat as `me`, mentioning `mentions` (see [`mentions_in`]).
+    /// Returns the message as sent.
+    pub async fn say(
+        s: &Session<Req, Resp>,
+        me: &Keypair,
+        project: &ProjectId,
+        text: &str,
+        mentions: Vec<UserId>,
+        now: i64,
+    ) -> Result<ChatMessage, ServiceError> {
+        let message = ChatMessage::sign(me, project, text, mentions, now).map_err(|e| bad(&e.to_string()))?;
+        match s.call(&Req::Say { message: message.clone() }).await? {
+            Resp::Seq(_) => Ok(message),
+            _ => Err(bad("a sequence number")),
+        }
+    }
+
+    /// Add (`on`) or take back a reaction.
+    pub async fn react(s: &Session<Req, Resp>, project: &ProjectId, message: &RecordId, reaction: &str, on: bool) -> Result<u64, ServiceError> {
+        match s.call(&Req::React { project: project.clone(), message: message.clone(), reaction: reaction.into(), on }).await? {
+            Resp::Seq(n) => Ok(n),
+            _ => Err(bad("a sequence number")),
+        }
+    }
+
+    /// Delete a message.
+    pub async fn unsay(s: &Session<Req, Resp>, project: &ProjectId, message: &RecordId) -> Result<u64, ServiceError> {
+        match s.call(&Req::Unsay { project: project.clone(), message: message.clone() }).await? {
+            Resp::Seq(n) => Ok(n),
+            _ => Err(bad("a sequence number")),
+        }
+    }
+
+    /// The chat changes after `since`.
+    pub async fn chat(s: &Session<Req, Resp>, project: &ProjectId, since: u64) -> Result<ChatPage, ServiceError> {
+        match s.call(&Req::Chat { project: project.clone(), since }).await? {
+            Resp::Chat(p) => Ok(p),
+            _ => Err(bad("chat")),
         }
     }
 }

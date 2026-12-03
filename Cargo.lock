@@ -4033,9 +4033,9 @@ dependencies = [
 
 [[package]]
 name = "weirdnet-collab"
-version = "0.1.1"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c11fb59b6be7cc5d86233ae8fdaaeeba2040e971502f3da691a3d3f65d45af2"
+checksum = "c50a9293728e684ba13618c42e7279b59ec7efc14f7884b087cc46c2f4467cf6"
 dependencies = [
  "getrandom 0.3.4",
  "serde",

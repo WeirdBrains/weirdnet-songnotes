@@ -451,3 +451,30 @@ fn an_owner_signs_a_grant_on_their_own_node_and_takes_it_back() {
     let lines = why_lines(&e, |u| if *u == uid(&host) { "Host".to_string() } else { name(u) });
     assert!(lines[0].starts_with("a rule for this person denies it (rule ") && lines[0].ends_with("set by Host)"), "{lines:?}");
 }
+
+#[test]
+fn chat_follows_the_songnotes_roles_and_mentions_resolve_by_id_ends() {
+    use weirdnet_collab::{ChatLog, ChatMessage};
+    use weirdnet_songnotes::service::{chat_perms, mentions_in};
+    let host = kp();
+    let mut s = Session::host("jam", host.clone(), T).unwrap();
+    let (ed, li) = (kp(), kp());
+    for (k, role) in [(&ed, EDITOR), (&li, LISTENER)] {
+        let l = s.share_link(role, 60_000, None, Approval::Auto, T).unwrap();
+        s.join(&l, &uid(k), T + 1).unwrap();
+    }
+    let people = vec![uid(&host), uid(&ed), uid(&li)];
+    let tail: String = uid(&li).as_str().chars().rev().take(5).collect::<Vec<_>>().into_iter().rev().collect();
+    let text = format!("hey @{tail}, and @{tail} again, @abc is too short, @nobodyhere");
+    assert_eq!(mentions_in(&text, &people), vec![uid(&li)]);
+    assert!(mentions_in("@12D3KooW", &people).is_empty(), "a prefix everyone shares names nobody");
+
+    let (mut log, pm) = (ChatLog::default(), chat_perms());
+    let m = ChatMessage::sign(&ed, s.project().id(), &text, mentions_in(&text, &people), T + 2).unwrap();
+    log.post(s.project(), &pm, &uid(&ed), m.clone(), T + 2).unwrap();
+    assert!(log.items()[0].mentions(&uid(&li)));
+    let lm = ChatMessage::sign(&li, s.project().id(), "can I talk?", vec![], T + 3).unwrap();
+    assert!(log.post(s.project(), &pm, &uid(&li), lm, T + 3).is_err(), "listeners read only");
+    assert_eq!(log.since(s.project(), &pm, &uid(&li), 0, T + 3).unwrap().len(), 1);
+    assert!(log.delete(s.project(), &pm, &uid(&host), &m.id, T + 4).is_ok(), "the host moderates");
+}
