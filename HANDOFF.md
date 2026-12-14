@@ -2,6 +2,13 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-14 - v0.12.0 released
+
+- What changed: released v0.12.0 with the release tool from [44c92d0](https://github.com/WeirdBrains/weirdnet-songnotes/commit/44c92d01be775aedc60cf26ad1017d5ddafa44ee): release commit [27e67c7](https://github.com/WeirdBrains/weirdnet-songnotes/commit/27e67c750648729ef1318d25715e425e8f83fedb), tag [v0.12.0](https://github.com/WeirdBrains/weirdnet-songnotes/releases/tag/v0.12.0), on [crates.io](https://crates.io/crates/weirdnet-songnotes/0.12.0) and [docs.rs](https://docs.rs/weirdnet-songnotes/0.12.0).
+- Checks run: the release tool checks before the commit; CI on the release commit passed (CI run 49378323634).
+- Not tested: live networks and devices.
+- What's left and next: nothing for this release; the Weirdnet site lists v0.12.0.
+
 ## 2026-12-14 - weirdnet-net 0.9 (release 0.12.0)
 
 - What changed: weirdnet-net 0.8.2 → 0.9.0, weirdnet-service 0.1 → 0.2.0, weirdnet-contacts 0.1 → 0.2.0, weirdnet-collab 0.3 → 0.4.0; no code changes were needed. Commit: the one that adds this entry.
