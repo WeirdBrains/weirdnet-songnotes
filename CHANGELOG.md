@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-14
+
 ### Changed
 
 - Moves to weirdnet-net 0.9, weirdnet-service 0.2, weirdnet-contacts 0.2 and weirdnet-collab 0.4. Their types in this crate's API are the new ones, so code that also depends on them needs those versions as well.
