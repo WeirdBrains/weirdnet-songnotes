@@ -2,6 +2,13 @@
 
 Running log for [weirdnet-songnotes](https://github.com/WeirdBrains/weirdnet-songnotes), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-14 - weirdnet-net 0.9 (release 0.12.0)
+
+- What changed: weirdnet-net 0.8.2 → 0.9.0, weirdnet-service 0.1 → 0.2.0, weirdnet-contacts 0.1 → 0.2.0, weirdnet-collab 0.3 → 0.4.0; no code changes were needed. Commit: the one that adds this entry.
+- Checks run: `cargo fmt --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings`, `cargo test --locked --all-features` and `cargo test --locked`, against the published weirdnet-net 0.9 crates.
+- Not tested: live networks and devices.
+- What's left and next: release v0.12.0 with the release tool from this commit once CI is green, then update the version on the Weirdnet site.
+
 ## 2026-12-03 - Released 0.10.0: the session transport (S4)
 
 - Released `weirdnet-songnotes` 0.10.0 (tag v0.10.0) after green CI on 4b71605 (Linux, macOS, Windows). On [crates.io](https://crates.io/crates/weirdnet-songnotes/0.10.0); docs at [docs.rs](https://docs.rs/weirdnet-songnotes/0.10.0/weirdnet_songnotes/).

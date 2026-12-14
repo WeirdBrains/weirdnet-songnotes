@@ -4033,9 +4033,9 @@ dependencies = [
 
 [[package]]
 name = "weirdnet-collab"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "811dffe14cc33f1283eb867a0d9918a4cf5ac37ae9d6409d4cf5d648e592d17a"
+checksum = "d6136a77d5ffb0b8797f4351735cdff7055ebf7d576987f8cbc8e0c76dca1345"
 dependencies = [
  "getrandom 0.3.4",
  "serde",
@@ -4046,9 +4046,9 @@ dependencies = [
 
 [[package]]
 name = "weirdnet-contacts"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "972a88dac28d660bc9cd0ad9b19342699bd11a62a2a214ccd0dfd9060a6c6643"
+checksum = "cdb45e3a0d799468a517a666780a6bea921185b38a0312099054caaca56d9bc1"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -4085,9 +4085,9 @@ dependencies = [
 
 [[package]]
 name = "weirdnet-net"
-version = "0.8.3"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f35282781ea979ba5588ddd283566198b08beb9a124cde84aebdb549efcbf05"
+checksum = "93b8f379eaf0d8a852bbf2e2f3caed3e05829787e23e55cda48e55d8fa9e8433"
 dependencies = [
  "base64",
  "blake3",
@@ -4114,9 +4114,9 @@ dependencies = [
 
 [[package]]
 name = "weirdnet-service"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b09fccda800db6b73155aa424d19a4e5f80232ce489172b8f01ca917baa7be0"
+checksum = "110c229467bf0c18c1e97d43fd1af1833f8c88b6d341223ed45db066449acc5d"
 dependencies = [
  "async-trait",
  "cbor4ii",
